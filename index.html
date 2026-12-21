@@ -11,20 +11,66 @@
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <header class="topo">
-    <h1>Fut<span>Track</span></h1>
-    <p class="subtitulo">As tuas equipas</p>
-  </header>
+  <!-- ===================== Ecrã: lista de equipas ===================== -->
+  <section id="vista-equipas" class="vista">
+    <header class="topo">
+      <h1>Fut<span>Track</span></h1>
+      <p class="subtitulo">As tuas equipas</p>
+    </header>
 
-  <main>
-    <p id="estado" class="estado">A carregar…</p>
-    <ul id="lista-equipas" class="lista-equipas" aria-label="Equipas"></ul>
-  </main>
+    <main>
+      <p id="estado" class="estado">A carregar…</p>
+      <ul id="lista-equipas" class="lista-equipas" aria-label="Equipas"></ul>
+    </main>
 
-  <button id="btn-nova" class="fab" type="button" aria-label="Criar nova equipa" title="Criar nova equipa">
-    <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" fill="currentColor"/></svg>
-  </button>
+    <button id="btn-nova" class="fab" type="button" aria-label="Criar nova equipa" title="Criar nova equipa">
+      <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" fill="currentColor"/></svg>
+    </button>
+  </section>
 
+  <!-- ===================== Ecrã: página da equipa ===================== -->
+  <section id="vista-equipa" class="vista" hidden>
+    <header id="cabecalho-equipa" class="cabecalho-equipa">
+      <a href="#/" class="voltar" aria-label="Voltar às equipas">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z" fill="currentColor"/></svg>
+        <span>Equipas</span>
+      </a>
+      <div class="identidade">
+        <div id="logo-equipa"></div>
+        <div>
+          <h1 id="nome-equipa"></h1>
+          <p class="cabecalho-sub">Visão geral</p>
+        </div>
+      </div>
+      <nav class="separadores" aria-label="Secções da equipa">
+        <a class="separador ativo" aria-current="page">Jogos</a>
+      </nav>
+    </header>
+
+    <main class="conteudo-equipa">
+      <section class="painel resumo" aria-label="Resumo">
+        <div class="resumo-bloco">
+          <span class="resumo-titulo">Forma</span>
+          <div id="forma" class="forma"></div>
+        </div>
+        <div id="resumo-numeros" class="resumo-numeros"></div>
+      </section>
+
+      <section class="painel">
+        <div class="painel-titulo">
+          <h2>Últimos jogos</h2>
+        </div>
+        <p id="estado-jogos" class="estado pequeno" hidden></p>
+        <ol id="lista-jogos" class="lista-jogos"></ol>
+      </section>
+    </main>
+
+    <button id="btn-novo-jogo" class="fab" type="button" aria-label="Registar jogo" title="Registar jogo">
+      <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" fill="currentColor"/></svg>
+    </button>
+  </section>
+
+  <!-- ===================== Diálogo: nova equipa ===================== -->
   <dialog id="dialogo-equipa" class="dialogo">
     <form id="form-equipa" method="dialog" novalidate>
       <h2>Nova equipa</h2>
@@ -65,6 +111,85 @@
       <div class="acoes">
         <button type="button" id="btn-cancelar" class="btn secundario">Cancelar</button>
         <button type="submit" id="btn-guardar" class="btn primario">Criar equipa</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===================== Diálogo: novo jogo ===================== -->
+  <dialog id="dialogo-jogo" class="dialogo">
+    <form id="form-jogo" method="dialog" novalidate>
+      <h2>Registar jogo</h2>
+
+      <div class="linha-campos">
+        <label class="campo">
+          <span>Data</span>
+          <input id="jogo-data" type="date" required>
+        </label>
+        <label class="campo cresce">
+          <span>Competição</span>
+          <input id="jogo-competicao" type="text" list="lista-competicoes" maxlength="60" autocomplete="off" required placeholder="Ex.: Distrital Sub-15">
+          <datalist id="lista-competicoes"></datalist>
+        </label>
+      </div>
+
+      <label class="campo">
+        <span>Adversário</span>
+        <input id="jogo-adversario" type="text" list="lista-adversarios" maxlength="60" autocomplete="off" required placeholder="Nome da equipa adversária">
+        <datalist id="lista-adversarios"></datalist>
+      </label>
+
+      <div class="cores">
+        <label class="campo cor">
+          <span>Cor principal adversário</span>
+          <input id="jogo-cor1" type="color" value="#888888">
+        </label>
+        <label class="campo cor">
+          <span>Cor secundária adversário</span>
+          <input id="jogo-cor2" type="color" value="#ffffff">
+        </label>
+      </div>
+
+      <span class="rotulo">Local</span>
+      <div class="segmentado" role="radiogroup" aria-label="Local do jogo">
+        <label><input type="radio" name="local" value="casa" checked><span>Casa</span></label>
+        <label><input type="radio" name="local" value="fora"><span>Fora</span></label>
+        <label><input type="radio" name="local" value="neutro"><span>Neutro</span></label>
+      </div>
+
+      <div class="marcador-form">
+        <div class="lado">
+          <span id="rotulo-nossa" class="lado-nome">Nossa equipa</span>
+          <label class="campo"><span>Golos</span><input id="jogo-golos-nossos" type="number" min="0" max="99" value="0" inputmode="numeric"></label>
+          <label class="campo"><span>Expulsos</span><input id="jogo-exp-nossos" type="number" min="0" max="11" value="0" inputmode="numeric"></label>
+        </div>
+        <div class="lado">
+          <span id="rotulo-adv" class="lado-nome">Adversário</span>
+          <label class="campo"><span>Golos</span><input id="jogo-golos-adv" type="number" min="0" max="99" value="0" inputmode="numeric"></label>
+          <label class="campo"><span>Expulsos</span><input id="jogo-exp-adv" type="number" min="0" max="11" value="0" inputmode="numeric"></label>
+        </div>
+      </div>
+
+      <div id="bloco-penaltis" class="bloco-penaltis">
+        <label class="checkbox">
+          <input id="jogo-com-penaltis" type="checkbox">
+          <span>Decidido nos penáltis</span>
+        </label>
+        <div id="campos-penaltis" class="marcador-form" hidden>
+          <label class="campo"><span>Penáltis nossos</span><input id="jogo-pen-nossos" type="number" min="0" max="99" value="0" inputmode="numeric"></label>
+          <label class="campo"><span>Penáltis adversário</span><input id="jogo-pen-adv" type="number" min="0" max="99" value="0" inputmode="numeric"></label>
+        </div>
+      </div>
+
+      <p id="erro-jogo" class="erro" hidden></p>
+
+      <div class="preview-cartao">
+        <span class="rotulo">Pré-visualização</span>
+        <ol id="preview-jogo" class="lista-jogos"></ol>
+      </div>
+
+      <div class="acoes">
+        <button type="button" id="btn-cancelar-jogo" class="btn secundario">Cancelar</button>
+        <button type="submit" id="btn-guardar-jogo" class="btn primario">Guardar jogo</button>
       </div>
     </form>
   </dialog>
