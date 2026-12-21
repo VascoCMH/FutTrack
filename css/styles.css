@@ -1164,4 +1164,362 @@ body.sem-scroll .separador { padding: 8px 12px; font-size: 12px; }
   #tatica-limpar { padding: 8px 10px; }
 }
 
+/* =====================================================================
+   Eventos: formulário de novo jogo (simples / in depth)
+   ===================================================================== */
+
+.nota { font-size: 13px; color: var(--texto-suave); margin: 0 0 12px; line-height: 1.4; }
+
+.escolha-modo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.escolha-modo .acoes { grid-column: 1 / -1; margin-top: 4px; }
+.opcao-modo {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 8px;
+  padding: 18px 16px;
+  text-align: left;
+  font: inherit;
+  color: var(--texto);
+  background: var(--superficie-2);
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, transform 0.1s;
+}
+.opcao-modo:hover, .opcao-modo:focus-visible { border-color: var(--destaque); background: #1d3a26; outline: none; }
+.opcao-modo:active { transform: scale(0.98); }
+.opcao-modo svg {
+  width: 30px; height: 30px;
+  fill: none; stroke: var(--destaque); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.opcao-modo strong { font-size: 17px; }
+.opcao-modo span { font-size: 13px; color: var(--texto-suave); line-height: 1.4; }
+
+select.minuto-input, .detalhe-nossos select, .linha-titular select {
+  font: inherit;
+  font-size: 14px;
+  color: var(--texto);
+  background: var(--fundo);
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  padding: 8px 8px;
+  min-width: 0;
+}
+.detalhe-nossos select:disabled { opacity: 0.4; }
+.minuto-input {
+  width: 64px;
+  font: inherit;
+  font-size: 14px;
+  text-align: center;
+  color: var(--texto);
+  background: var(--fundo);
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  padding: 8px 4px;
+}
+.minuto-input:focus, .detalhe-nossos select:focus, .linha-titular select:focus { outline: 2px solid var(--destaque); border-color: transparent; }
+
+.detalhe-nossos {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px;
+  background: var(--superficie-2);
+  border-radius: 12px;
+}
+.detalhe-nossos .rotulo { margin-bottom: 2px; }
+.linha-golo, .linha-expulsao { display: grid; align-items: center; gap: 8px; }
+.linha-golo { grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) 64px; }
+.linha-expulsao { grid-template-columns: 22px minmax(0, 1fr) 64px; }
+.icone-linha { display: grid; place-items: center; font-size: 16px; }
+
+.campo.curto input { max-width: 120px; }
+.titulo-titulares { display: flex; justify-content: space-between; align-items: baseline; margin-top: 6px; }
+.lista-titulares {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  max-height: 46vh;
+  overflow: auto;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+}
+.linha-titular {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--linha);
+}
+.linha-titular:last-child { border-bottom: 0; }
+.linha-titular.escolhido { background: rgba(52, 196, 106, 0.1); }
+.linha-titular .checkbox { margin: 0; flex: 1; min-width: 0; padding: 4px 0; }
+.linha-titular .checkbox input:disabled + .num-titular,
+.linha-titular .checkbox input:disabled ~ .nome-titular { opacity: 0.45; }
+.num-titular { width: 22px; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--texto-suave); }
+.nome-titular { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.linha-titular select { width: 84px; }
+.linha-titular select:disabled { opacity: 0.35; }
+
+@media (max-width: 560px) {
+  .escolha-modo { grid-template-columns: 1fr; }
+  .linha-golo { grid-template-columns: 22px minmax(0, 1fr) 58px; }
+  .linha-golo select:nth-of-type(2) { grid-column: 2 / 4; }
+  .linha-golo .minuto-input { grid-row: 1; grid-column: 3; width: 58px; }
+}
+
+/* ----- Lista de jogos: linhas clicáveis e jogos ao vivo ----- */
+
+.jogo.clicavel { cursor: pointer; }
+.jogo.clicavel:focus-visible { outline: 2px solid var(--destaque); outline-offset: -2px; }
+.bola.vivo { --c: #ff4d4d; animation: pulsar 1.4s ease-in-out infinite; }
+@keyframes pulsar { 50% { opacity: 0.35; } }
+.ao-vivo {
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #fff;
+  background: #d62f2f;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+/* =====================================================================
+   Ecrã do jogo
+   ===================================================================== */
+
+.cabecalho-jogo {
+  --cor-esq: #1e7a3c;
+  --cor-dir: #888;
+  color: #fff;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.6)),
+    linear-gradient(100deg, var(--cor-esq) 0 35%, #101812 50%, var(--cor-dir) 65% 100%);
+  padding: calc(10px + env(safe-area-inset-top)) 16px 14px;
+  border-bottom: 1px solid var(--linha);
+}
+.cabecalho-jogo > * { max-width: 960px; margin-left: auto; margin-right: auto; }
+.topo-jogo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.meta-jogo-cab {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  opacity: 0.8;
+  text-align: right;
+}
+
+.placar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  padding: 14px 0 6px;
+}
+.lado-placar { display: grid; justify-items: center; gap: 6px; text-align: center; min-width: 0; }
+.emblema.grande { width: 44px; height: 44px; }
+.nome-placar { font-size: 18px; font-weight: 800; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); max-width: 100%; overflow-wrap: anywhere; }
+.marcadores { list-style: none; margin: 0; padding: 0; font-size: 12px; opacity: 0.85; display: grid; gap: 1px; }
+.resultado-placar { display: grid; grid-template-columns: auto auto auto; align-items: center; justify-items: center; gap: 8px; padding-top: 6px; }
+.golos-placar {
+  min-width: 52px;
+  padding: 4px 8px;
+  font-size: 42px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  background: rgba(0, 0, 0, 0.45);
+  border-radius: 10px;
+  line-height: 1.1;
+}
+.resultado-placar .traco { font-size: 28px; opacity: 0.6; }
+.resultado-placar .gp { grid-column: 1 / -1; font-size: 12px; opacity: 0.85; }
+
+.relogio-bloco { display: grid; justify-items: center; gap: 6px; }
+.periodo { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; opacity: 0.85; }
+.relogio {
+  font-size: 34px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+  padding: 2px 16px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #9ff0bb;
+}
+.relogio.parado { color: #fff; opacity: 0.85; }
+.relogio.compensacao { color: #ffd34d; }
+.controlos-relogio { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.controlos-relogio .btn.secundario { color: #fff; border-color: rgba(255, 255, 255, 0.35); background: rgba(0, 0, 0, 0.25); }
+
+.conteudo-jogo { max-width: 960px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+
+.painel-acoes { padding: 12px; }
+.colunas-acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.coluna-acoes { --cor: #888; display: grid; gap: 8px; align-content: start; }
+.titulo-acoes {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  padding-left: 8px;
+  border-left: 4px solid var(--cor);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.botoes-eventos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.botao-evento {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 4px 8px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--texto);
+  background: var(--superficie-2);
+  border: 1px solid var(--linha);
+  border-bottom: 3px solid var(--cor);
+  border-radius: 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.botao-evento:hover { background: #2a3d31; }
+.botao-evento:active { transform: scale(0.96); }
+.botao-evento.tipo-golo { background: rgba(52, 196, 106, 0.18); }
+.botao-evento .icone-evento { font-size: 20px; line-height: 1; }
+.botao-evento .cartao-mini { width: 13px; height: 18px; margin: 1px 0; }
+.dica-jogo { margin: 10px 0 0; font-size: 12px; color: var(--texto-suave); }
+
+.icone-evento { display: inline-grid; place-items: center; width: 22px; font-size: 16px; }
+.cartao-mini {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 11px;
+  height: 15px;
+  border-radius: 2px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.cartao-mini.amarelo { background: linear-gradient(160deg, #ffe14d, #e8b400); }
+.cartao-mini.encarnado { background: linear-gradient(160deg, #ff4d4d, #c81e1e); }
+
+.grelha-jogo { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.coluna-lateral { display: grid; gap: 14px; }
+
+.cronologia { list-style: none; margin: 0; padding: 0; }
+.evento {
+  display: grid;
+  grid-template-columns: 48px 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--linha);
+  border-left: 4px solid transparent;
+}
+.evento:last-child { border-bottom: 0; }
+.evento.nossa { border-left-color: var(--cor-nossa); }
+.evento.adversario { border-left-color: var(--cor-adv); }
+.evento.adversario .texto-evento { color: var(--texto-suave); }
+.evento.tipo-golo, .evento.tipo-autogolo { background: rgba(52, 196, 106, 0.08); }
+.evento.divisor { background: var(--superficie-2); text-transform: uppercase; letter-spacing: 1px; font-size: 12px; }
+.minuto-evento-txt { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--destaque); text-align: right; }
+.texto-evento { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+.texto-evento .secundario { font-size: 12px; color: var(--texto-suave); }
+.texto-evento .entra { color: #6fe39a; font-weight: 600; }
+.texto-evento .sai { color: #ff8a8a; font-size: 13px; }
+.apagar-evento {
+  width: 28px; height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--texto-suave);
+  font-size: 18px;
+  cursor: pointer;
+}
+.apagar-evento:hover { background: rgba(255, 107, 107, 0.15); color: var(--perigo); }
+
+.estatisticas { padding: 10px 14px 14px; display: grid; gap: 10px; }
+.linha-estat { display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px 8px; align-items: center; }
+.cabecalho-estat { font-size: 12px; font-weight: 800; color: var(--texto-suave); }
+.cabecalho-estat .valor-estat { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.valor-estat { font-weight: 800; font-variant-numeric: tabular-nums; }
+.valor-estat.dir { text-align: right; }
+.nome-estat { font-size: 12px; color: var(--texto-suave); text-align: center; }
+.barra-estat { grid-column: 1 / -1; display: flex; gap: 3px; height: 5px; }
+.barra-estat span { width: var(--p); border-radius: 3px; min-width: 3px; }
+.parte-nossa { background: var(--cor-nossa); }
+.parte-adv { background: var(--cor-adv); }
+.barra-estat.vazia span { background: var(--linha); }
+
+.lista-onze { list-style: none; margin: 0; padding: 6px 0; }
+.linha-onze { display: flex; align-items: center; gap: 10px; padding: 4px 14px; }
+.linha-onze .camisola { width: 30px; height: 27px; font-size: 13px; border-bottom-width: 3px; padding-top: 3px; }
+.pos-onze {
+  width: 36px;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+  padding: 2px 0;
+  border-radius: 4px;
+  background: var(--superficie-2);
+  color: var(--texto-suave);
+}
+.nome-onze { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.linha-onze.expulso { opacity: 0.5; }
+#bloco-banco { border-top: 1px solid var(--linha); padding-top: 8px; }
+#bloco-banco .rotulo { padding: 0 14px; }
+.suplentes .pos-onze { display: none; }
+
+.acoes-fundo { display: flex; justify-content: flex-end; }
+
+/* ----- Diálogo de evento: escolher o jogador ----- */
+
+.cab-evento { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.cab-evento h2 { margin-bottom: 6px; }
+.minuto-evento { margin: 0; width: 80px; flex: 0 0 auto; }
+.minuto-evento input { text-align: center; font-weight: 800; padding: 8px 6px !important; }
+.pergunta-evento { margin: 0 0 12px; font-weight: 600; }
+.escolhas-jogador {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  max-height: 50vh;
+  overflow: auto;
+  margin-bottom: 16px;
+}
+.escolha-jogador {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--texto);
+  background: var(--superficie-2);
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+}
+.escolha-jogador:hover, .escolha-jogador:focus-visible { border-color: var(--destaque); outline: none; }
+.escolha-jogador .camisola { width: 32px; height: 29px; font-size: 13px; flex: 0 0 auto; border-bottom-width: 3px; padding-top: 3px; }
+.nome-escolha { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 760px) {
+  .grelha-jogo { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .colunas-acoes { grid-template-columns: 1fr; }
+  .golos-placar { font-size: 34px; min-width: 44px; }
+  .nome-placar { font-size: 15px; }
+  .emblema.grande { width: 36px; height: 36px; }
+  .relogio { font-size: 28px; }
+  .placar { gap: 8px; }
+  .meta-jogo-cab { font-size: 10px; }
+}
+
 [hidden] { display: none !important; }

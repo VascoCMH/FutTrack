@@ -1,0 +1,621 @@
+// Ecrã de um jogo: marcador, cronómetro, botões de eventos (modo in depth), cronologia e estatísticas.
+import {
+  obterJogo,
+  obterEquipa,
+  listarJogadores,
+  listarEventos,
+  adicionarEvento,
+  apagarEvento,
+  guardarRelogio,
+  terminarJogo,
+  apagarJogo,
+} from "./db.js";
+import { el, corTexto, formatarData } from "./util.js";
+import { nomeMostrado } from "./vista-plantel.js";
+import { TIPOS, iconeEvento, textoMinuto, lerMinuto, equipaDoGolo } from "./eventos.js";
+
+let jogo = null;
+let equipa = null;
+let eventos = [];
+let jogadores = new Map(); // id_jogador -> jogador
+let temporizador = null;
+
+const $ = (id) => document.getElementById(id);
+const cabecalho = $("cabecalho-jogo");
+const placar = $("placar");
+const relogioEl = $("relogio");
+const periodoEl = $("periodo");
+const controlos = $("controlos-relogio");
+const painelAcoes = $("painel-acoes");
+const cronologia = $("cronologia");
+const estadoCronologia = $("estado-cronologia");
+const estatisticas = $("estatisticas");
+const emCampoEl = $("em-campo");
+const bancoEl = $("banco");
+
+const ao_vivo = () => jogo.estado === "em_curso";
+
+// ---------- Cronómetro ----------
+// relogio = { periodo: 1 | "intervalo" | 2 | "fim", aCorrer, inicioMs, acumulado }
+// O tempo é calculado a partir de marcas de tempo, por isso continua certo depois de fechar a app.
+
+function msDecorridos() {
+  const r = jogo.relogio;
+  if (!r) return 0;
+  return r.acumulado + (r.aCorrer ? Date.now() - r.inicioMs : 0);
+}
+
+function minutoBase() {
+  return jogo.relogio?.periodo === 2 ? jogo.duracao_parte : 0;
+}
+
+// Minuto do evento a partir do cronómetro: 0:30 é o minuto 1, e depois do fim da parte é compensação (45+2).
+function minutoAtual() {
+  const r = jogo.relogio;
+  const dur = jogo.duracao_parte;
+  if (!r || r.periodo === "intervalo") return { minuto: dur, minuto_extra: null };
+  if (r.periodo === "fim") return { minuto: 2 * dur, minuto_extra: null };
+  const m = Math.floor(msDecorridos() / 60000) + 1;
+  if (m > dur) return { minuto: minutoBase() + dur, minuto_extra: m - dur };
+  return { minuto: minutoBase() + m, minuto_extra: null };
+}
+
+function mmss(ms) {
+  const s = Math.floor(ms / 1000);
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function desenharRelogio() {
+  const r = jogo.relogio;
+  const dur = jogo.duracao_parte;
+  if (jogo.modo !== "detalhado" || !r) {
+    periodoEl.textContent = "Terminado";
+    relogioEl.hidden = true;
+    return;
+  }
+  relogioEl.hidden = false;
+  let texto;
+  let periodo;
+  let compensacao = false;
+  if (r.periodo === "intervalo") {
+    texto = mmss(dur * 60000);
+    periodo = "Intervalo";
+  } else if (r.periodo === "fim" || !ao_vivo()) {
+    texto = mmss(2 * dur * 60000);
+    periodo = "Terminado";
+  } else {
+    const ms = msDecorridos();
+    texto = mmss(minutoBase() * 60000 + ms);
+    compensacao = ms > dur * 60000;
+    periodo = r.periodo === 1 ? "1ª parte" : "2ª parte";
+    if (!r.aCorrer) periodo += ms ? " · em pausa" : " · por começar";
+  }
+  relogioEl.textContent = texto;
+  relogioEl.classList.toggle("compensacao", compensacao);
+  relogioEl.classList.toggle("parado", !r.aCorrer);
+  periodoEl.textContent = periodo;
+}
+
+function botaoControlo(texto, classe, acao, titulo) {
+  const b = el("button", { type: "button", class: `btn ${classe} pequeno`, title: titulo || texto }, texto);
+  b.addEventListener("click", acao);
+  return b;
+}
+
+async function mudarRelogio(novo) {
+  jogo.relogio = novo;
+  desenharRelogio();
+  desenharControlos();
+  await guardarRelogio(jogo.game_id, novo);
+}
+
+function arrancar() {
+  return mudarRelogio({ ...jogo.relogio, aCorrer: true, inicioMs: Date.now() });
+}
+
+function pausar() {
+  return mudarRelogio({ ...jogo.relogio, aCorrer: false, inicioMs: null, acumulado: msDecorridos() });
+}
+
+async function intervalo() {
+  const min = minutoAtual();
+  await mudarRelogio({ periodo: "intervalo", aCorrer: false, inicioMs: null, acumulado: 0 });
+  await adicionarEvento({ id_jogo: jogo.game_id, tipo: "intervalo", ...min });
+  recarregar();
+}
+
+function segundaParte() {
+  return mudarRelogio({ periodo: 2, aCorrer: true, inicioMs: Date.now(), acumulado: 0 });
+}
+
+function desenharControlos() {
+  const r = jogo.relogio;
+  if (!ao_vivo() || !r) {
+    controlos.replaceChildren();
+    return;
+  }
+  const botoes = [];
+  if (r.periodo === "intervalo") {
+    botoes.push(botaoControlo("▶ Começar 2ª parte", "primario", segundaParte));
+    botoes.push(botaoControlo("Fim de jogo", "secundario", abrirFim));
+  } else {
+    if (r.aCorrer) botoes.push(botaoControlo("❚❚ Pausa", "secundario", pausar));
+    else if (r.acumulado === 0) botoes.push(botaoControlo(r.periodo === 1 ? "▶ Começar jogo" : "▶ Começar 2ª parte", "primario", arrancar));
+    else botoes.push(botaoControlo("▶ Retomar", "primario", arrancar));
+    if (r.periodo === 1) botoes.push(botaoControlo("Intervalo", "secundario", intervalo, "Acabar a 1ª parte"));
+    else botoes.push(botaoControlo("Fim de jogo", "secundario", abrirFim));
+  }
+  controlos.replaceChildren(...botoes);
+}
+
+// ---------- Quem está em campo ----------
+
+function nomeJogador(id) {
+  if (id == null) return null;
+  const j = jogadores.get(id);
+  return j ? nomeMostrado(j) : "Jogador removido";
+}
+
+// Percorre os eventos pela ordem em que foram registados.
+function onze() {
+  const emCampo = new Map(); // id -> posição
+  const expulsos = new Set();
+  const amarelos = new Map(); // id -> nº de amarelos
+  const ordem = [...eventos].sort((a, b) => a.id_evento - b.id_evento);
+  for (const ev of ordem) {
+    if (ev.equipa !== "nossa") continue;
+    if (ev.tipo === "titular" && ev.participante1 != null) emCampo.set(ev.participante1, ev.posicao);
+    else if (ev.tipo === "substituicao") {
+      const pos = emCampo.get(ev.participante1) ?? ev.posicao;
+      if (ev.participante1 != null) emCampo.delete(ev.participante1);
+      if (ev.participante2 != null) emCampo.set(ev.participante2, pos);
+    } else if (ev.tipo === "encarnado" && ev.participante1 != null) {
+      emCampo.delete(ev.participante1);
+      expulsos.add(ev.participante1);
+    } else if (ev.tipo === "amarelo" && ev.participante1 != null) {
+      amarelos.set(ev.participante1, (amarelos.get(ev.participante1) || 0) + 1);
+    }
+  }
+  const banco = [...jogadores.values()].filter((j) => !emCampo.has(j.id_jogador) && !expulsos.has(j.id_jogador));
+  return { emCampo, banco, expulsos, amarelos };
+}
+
+const ORDEM_POS = ["GR", "DD", "DC", "DE", "ALD", "MDC", "ALE", "MD", "MC", "ME", "MOD", "MOC", "MOE", "PL"];
+
+function linhaOnze(j, posicao, amarelos, expulso) {
+  return el(
+    "li",
+    { class: `linha-onze${expulso ? " expulso" : ""}` },
+    el("span", { class: "pos-onze" }, posicao || "—"),
+    el(
+      "span",
+      { class: "camisola", "--cor1": equipa.cor_principal, "--cor2": equipa.cor_secundaria, "--texto": corTexto(equipa.cor_principal) },
+      j.numero ?? "–"
+    ),
+    el("span", { class: "nome-onze" }, nomeMostrado(j)),
+    amarelos ? el("span", { class: "cartao-mini amarelo", title: "Amarelo" }) : null,
+    expulso ? el("span", { class: "cartao-mini encarnado", title: "Expulso" }) : null
+  );
+}
+
+function desenharOnze() {
+  const painel = emCampoEl.closest(".painel");
+  painel.hidden = jogo.modo !== "detalhado";
+  if (painel.hidden) return;
+  const { emCampo, banco, expulsos, amarelos } = onze();
+  const lista = [...emCampo.entries()]
+    .map(([id, pos]) => ({ j: jogadores.get(id), pos }))
+    .filter((x) => x.j)
+    .sort((a, b) => ORDEM_POS.indexOf(a.pos) - ORDEM_POS.indexOf(b.pos));
+  $("titulo-onze").textContent = `${ao_vivo() ? "Em campo" : "Em campo no fim"} (${lista.length})`;
+  emCampoEl.replaceChildren(...lista.map(({ j, pos }) => linhaOnze(j, pos, amarelos.get(j.id_jogador), false)));
+  if (!lista.length) emCampoEl.append(el("li", { class: "estado pequeno" }, "Ninguém em campo."));
+  const fora = [...expulsos].map((id) => jogadores.get(id)).filter(Boolean);
+  bancoEl.replaceChildren(
+    ...banco.map((j) => linhaOnze(j, null, amarelos.get(j.id_jogador), false)),
+    ...fora.map((j) => linhaOnze(j, null, 0, true))
+  );
+  $("bloco-banco").hidden = !banco.length && !fora.length;
+}
+
+// ---------- Marcador ----------
+
+function ladoPlacar(nome, cor1, cor2, marcadores, alinhamento) {
+  return el(
+    "div",
+    { class: `lado-placar ${alinhamento}` },
+    el("span", { class: "emblema grande", "--cor1": cor1, "--cor2": cor2, "aria-hidden": "true" }),
+    el("span", { class: "nome-placar" }, nome),
+    el("ul", { class: "marcadores" }, ...marcadores.map((t) => el("li", {}, t)))
+  );
+}
+
+// "Nome 23', 67'" para cada jogador que marcou pela equipa.
+function listaMarcadores(lado) {
+  const porNome = new Map();
+  for (const ev of eventos) {
+    if (equipaDoGolo(ev) !== lado) continue;
+    let nome;
+    if (ev.tipo === "autogolo") nome = ev.equipa === "nossa" ? `${nomeJogador(ev.participante1) || "?"} (p.b.)` : "Autogolo";
+    else nome = lado === "nossa" ? nomeJogador(ev.participante1) : null;
+    if (!nome) nome = "Golo";
+    const min = textoMinuto(ev);
+    if (!porNome.has(nome)) porNome.set(nome, []);
+    if (min) porNome.get(nome).push(min);
+    else porNome.get(nome).push(null);
+  }
+  return [...porNome.entries()].map(([nome, mins]) => {
+    const com = mins.filter(Boolean);
+    const sem = mins.length - com.length;
+    return `${nome}${com.length ? " " + com.join(", ") : ""}${sem > (com.length ? 0 : 1) ? ` ×${sem}` : ""}`;
+  });
+}
+
+function desenharPlacar() {
+  const nos = { nome: equipa.nome_equipa, cor1: equipa.cor_principal, cor2: equipa.cor_secundaria, golos: jogo.golos_nossos, pen: jogo.penaltis_nossos, lado: "nossa" };
+  const adv = { nome: jogo.nome_adversario, cor1: jogo.cor_principal_adversario, cor2: jogo.cor_secundaria_adversario, golos: jogo.golos_adversario, pen: jogo.penaltis_adversario, lado: "adversario" };
+  const [esq, dir] = jogo.local === "fora" ? [adv, nos] : [nos, adv];
+  cabecalho.style.setProperty("--cor-esq", esq.cor1);
+  cabecalho.style.setProperty("--cor-dir", dir.cor1);
+  placar.replaceChildren(
+    ladoPlacar(esq.nome, esq.cor1, esq.cor2, listaMarcadores(esq.lado), "esq"),
+    el(
+      "div",
+      { class: "resultado-placar" },
+      el("span", { class: "golos-placar" }, `${esq.golos}`),
+      el("span", { class: "traco" }, "–"),
+      el("span", { class: "golos-placar" }, `${dir.golos}`),
+      jogo.penaltis_nossos != null ? el("span", { class: "gp" }, `g.p. ${esq.pen}–${dir.pen}`) : null
+    ),
+    ladoPlacar(dir.nome, dir.cor1, dir.cor2, listaMarcadores(dir.lado), "dir")
+  );
+  const d = formatarData(jogo.data);
+  const LOCAIS = { casa: "Casa", fora: "Fora", neutro: "Campo neutro" };
+  $("meta-jogo").textContent = `${jogo.competicao} · ${d.dia} ${d.mes} ${d.ano} · ${LOCAIS[jogo.local]}`;
+}
+
+// ---------- Estatísticas ----------
+
+function desenharEstatisticas() {
+  const conta = (lado, f) => eventos.filter((ev) => ev.equipa === lado && f(ev)).length;
+  const linhas = [
+    ["Golos", (l) => (l === "nossa" ? jogo.golos_nossos : jogo.golos_adversario)],
+    ["Remates", (l) => conta(l, (ev) => ev.tipo === "remate" || ev.tipo === "golo")],
+    ["Cantos", (l) => conta(l, (ev) => ev.tipo === "canto")],
+    ["Faltas", (l) => conta(l, (ev) => ev.tipo === "falta")],
+    ["Amarelos", (l) => conta(l, (ev) => ev.tipo === "amarelo")],
+    ["Vermelhos", (l) => conta(l, (ev) => ev.tipo === "encarnado")],
+    ["Substituições", (l) => conta(l, (ev) => ev.tipo === "substituicao")],
+  ];
+  estatisticas.style.setProperty("--cor-nossa", equipa.cor_principal);
+  estatisticas.style.setProperty("--cor-adv", jogo.cor_principal_adversario);
+  estatisticas.replaceChildren(
+    el(
+      "div",
+      { class: "linha-estat cabecalho-estat" },
+      el("span", { class: "valor-estat" }, equipa.nome_equipa),
+      el("span"),
+      el("span", { class: "valor-estat dir" }, jogo.nome_adversario)
+    ),
+    ...linhas.map(([nome, valor]) => {
+      const a = valor("nossa");
+      const b = valor("adversario");
+      const total = a + b;
+      const pa = total ? (a / total) * 100 : 50;
+      return el(
+        "div",
+        { class: "linha-estat" },
+        el("span", { class: "valor-estat" }, `${a}`),
+        el("span", { class: "nome-estat" }, nome),
+        el("span", { class: "valor-estat dir" }, `${b}`),
+        el(
+          "div",
+          { class: `barra-estat${total ? "" : " vazia"}` },
+          el("span", { class: "parte-nossa", "--p": `${pa}%` }),
+          el("span", { class: "parte-adv", "--p": `${100 - pa}%` })
+        )
+      );
+    })
+  );
+}
+
+// ---------- Cronologia ----------
+
+function textoEvento(ev) {
+  const nossa = ev.equipa === "nossa";
+  const nomeEquipa = nossa ? equipa.nome_equipa : jogo.nome_adversario;
+  const p1 = nossa ? nomeJogador(ev.participante1) : null;
+  const p2 = nomeJogador(ev.participante2);
+  const sec = (t) => el("span", { class: "secundario" }, t);
+  switch (ev.tipo) {
+    case "golo":
+      return [el("strong", {}, p1 ? `Golo! ${p1}` : `Golo · ${nomeEquipa}`), nossa && p2 ? sec(`Assistência: ${p2}`) : null];
+    case "autogolo":
+      return [el("strong", {}, `Autogolo${p1 ? " de " + p1 : ""}`), sec(`${nomeEquipa} marca na própria baliza`)];
+    case "substituicao":
+      if (!nossa) return [`Substituição · ${nomeEquipa}`];
+      return [
+        el("span", { class: "entra" }, `▲ ${p2 || "?"}`),
+        el("span", { class: "sai" }, `▼ ${p1 || "?"}`),
+      ];
+    case "falta":
+      if (nossa) return [`Falta${p1 ? " de " + p1 : ` · ${nomeEquipa}`}`];
+      return [`Falta · ${nomeEquipa}`, p2 ? sec(`sobre ${p2}`) : null];
+    case "intervalo":
+    case "fim_jogo":
+      return [el("strong", {}, TIPOS[ev.tipo].nome)];
+    default: {
+      const nome = TIPOS[ev.tipo].nome;
+      return [p1 ? `${nome} · ${p1}` : `${nome} · ${nomeEquipa}`];
+    }
+  }
+}
+
+function desenharCronologia() {
+  let lista = eventos.filter((ev) => ev.tipo !== "titular");
+  // Ao vivo, o evento mais recente aparece em cima.
+  if (ao_vivo()) lista = [...lista].reverse();
+  estadoCronologia.hidden = lista.length > 0;
+  estadoCronologia.textContent = ao_vivo() ? "Ainda não há eventos. Usa os botões acima para registar." : "Sem eventos registados.";
+  cronologia.style.setProperty("--cor-nossa", equipa.cor_principal);
+  cronologia.style.setProperty("--cor-adv", jogo.cor_principal_adversario);
+  cronologia.replaceChildren(
+    ...lista.map((ev) => {
+      const divisor = ev.tipo === "intervalo" || ev.tipo === "fim_jogo";
+      const apagar = ao_vivo()
+        ? el("button", { type: "button", class: "apagar-evento", title: "Apagar evento", "aria-label": "Apagar evento" }, "×")
+        : null;
+      apagar?.addEventListener("click", async () => {
+        await apagarEvento(ev.id_evento);
+        recarregar();
+      });
+      return el(
+        "li",
+        { class: `evento ${divisor ? "divisor" : ev.equipa || ""} tipo-${ev.tipo}` },
+        el("span", { class: "minuto-evento-txt" }, textoMinuto(ev) || "–"),
+        iconeEvento(ev.tipo),
+        el("span", { class: "texto-evento" }, ...textoEvento(ev)),
+        apagar
+      );
+    })
+  );
+}
+
+// ---------- Botões de eventos ----------
+
+const BOTOES = ["golo", "remate", "canto", "falta", "amarelo", "encarnado", "substituicao", "autogolo"];
+
+function desenharBotoes() {
+  painelAcoes.hidden = !ao_vivo();
+  if (painelAcoes.hidden) return;
+  $("nome-acoes-nossa").textContent = equipa.nome_equipa;
+  $("nome-acoes-adv").textContent = jogo.nome_adversario;
+  for (const coluna of painelAcoes.querySelectorAll(".coluna-acoes")) {
+    const lado = coluna.dataset.equipa;
+    coluna.style.setProperty("--cor", lado === "nossa" ? equipa.cor_principal : jogo.cor_principal_adversario);
+    coluna.querySelector(".botoes-eventos").replaceChildren(
+      ...BOTOES.map((tipo) => {
+        const b = el(
+          "button",
+          { type: "button", class: `botao-evento tipo-${tipo}`, title: `${TIPOS[tipo].nome} · ${lado === "nossa" ? equipa.nome_equipa : jogo.nome_adversario}` },
+          iconeEvento(tipo),
+          el("span", {}, tipo === "substituicao" ? "Subst." : TIPOS[tipo].nome)
+        );
+        b.addEventListener("click", () => registar(tipo, lado));
+        return b;
+      })
+    );
+  }
+}
+
+// Perguntas a fazer para cada evento (só os jogadores do nosso plantel são conhecidos).
+function passosEvento(tipo, lado) {
+  const { emCampo, banco } = onze();
+  const emCampoJ = [...emCampo.keys()].map((id) => jogadores.get(id)).filter(Boolean);
+  const todos = [...emCampoJ, ...banco];
+  if (lado === "adversario") {
+    if (tipo === "falta") return [{ campo: "participante2", pergunta: "Quem sofreu a falta?", opcoes: emCampoJ, saltar: "Não sei" }];
+    return [];
+  }
+  const p = (pergunta, opcoes, saltar = "Não sei", campo = "participante1") => ({ campo, pergunta, opcoes, saltar });
+  switch (tipo) {
+    case "golo":
+      return [p("Quem marcou?", emCampoJ), { ...p("Quem fez a assistência?", emCampoJ, "Sem assistência", "participante2"), excluir: "participante1" }];
+    case "autogolo":
+      return [p("Quem marcou na própria baliza?", emCampoJ)];
+    case "remate":
+      return [p("Quem rematou?", emCampoJ)];
+    case "canto":
+      return [p("Quem marcou o canto?", emCampoJ)];
+    case "falta":
+      return [p("Quem fez a falta?", emCampoJ)];
+    case "amarelo":
+    case "encarnado":
+      return [p("Quem viu o cartão?", todos)];
+    case "substituicao":
+      return [p("Quem sai?", emCampoJ), p("Quem entra?", banco, "Não sei", "participante2")];
+    default:
+      return [];
+  }
+}
+
+const dialogoEvento = $("dialogo-evento");
+const inputMinuto = $("evento-minuto");
+const escolhas = $("escolhas-evento");
+const btnSaltar = $("btn-saltar-evento");
+const erroEvento = $("erro-evento");
+let pedido = null; // { tipo, lado, passos, indice, valores }
+
+async function registar(tipo, lado) {
+  const min = minutoAtual();
+  const passos = passosEvento(tipo, lado);
+  if (!passos.length) {
+    await gravar({ tipo, equipa: lado, ...min });
+    return;
+  }
+  pedido = { tipo, lado, passos, indice: 0, valores: {} };
+  $("titulo-evento").textContent = `${TIPOS[tipo].nome} · ${lado === "nossa" ? equipa.nome_equipa : jogo.nome_adversario}`;
+  inputMinuto.value = textoMinuto(min).replace("'", "");
+  erroEvento.hidden = true;
+  mostrarPasso();
+  dialogoEvento.showModal();
+}
+
+function mostrarPasso() {
+  const passo = pedido.passos[pedido.indice];
+  $("pergunta-evento").textContent = passo.pergunta;
+  const excluir = passo.excluir ? pedido.valores[passo.excluir] : null;
+  const opcoes = passo.opcoes
+    .filter((j) => j.id_jogador !== excluir)
+    .sort((a, b) => (a.numero ?? 999) - (b.numero ?? 999));
+  escolhas.replaceChildren(
+    ...opcoes.map((j) => {
+      const b = el(
+        "button",
+        { type: "button", class: "escolha-jogador" },
+        el(
+          "span",
+          { class: "camisola", "--cor1": equipa.cor_principal, "--cor2": equipa.cor_secundaria, "--texto": corTexto(equipa.cor_principal) },
+          j.numero ?? "–"
+        ),
+        el("span", { class: "nome-escolha" }, nomeMostrado(j))
+      );
+      b.addEventListener("click", () => escolher(j.id_jogador));
+      return b;
+    })
+  );
+  if (!opcoes.length) escolhas.append(el("p", { class: "nota" }, "Não há jogadores para escolher."));
+  btnSaltar.hidden = !passo.saltar;
+  btnSaltar.textContent = passo.saltar || "";
+}
+
+async function escolher(valor) {
+  const min = lerMinuto(inputMinuto.value);
+  if (!min || min.minuto == null) {
+    erroEvento.textContent = "Escreve o minuto (ex.: 23 ou 45+2).";
+    erroEvento.hidden = false;
+    inputMinuto.focus();
+    return;
+  }
+  const passo = pedido.passos[pedido.indice];
+  pedido.valores[passo.campo] = valor;
+  pedido.indice++;
+  if (pedido.indice < pedido.passos.length) {
+    mostrarPasso();
+    return;
+  }
+  const { tipo, lado, valores } = pedido;
+  dialogoEvento.close();
+  pedido = null;
+  await gravar({ tipo, equipa: lado, ...valores, ...min });
+}
+
+btnSaltar.addEventListener("click", () => escolher(null));
+$("btn-cancelar-evento").addEventListener("click", () => dialogoEvento.close());
+$("form-evento").addEventListener("submit", (e) => e.preventDefault());
+
+async function gravar(ev) {
+  ev.id_jogo = jogo.game_id;
+  if (ev.tipo === "substituicao" && ev.participante1 != null) {
+    ev.posicao = onze().emCampo.get(ev.participante1) || null;
+  }
+  await adicionarEvento(ev);
+  // Segundo amarelo: o jogador é expulso.
+  if (ev.tipo === "amarelo" && ev.equipa === "nossa" && ev.participante1 != null) {
+    const amarelos = listarEventos(jogo.game_id).filter(
+      (e) => e.tipo === "amarelo" && e.equipa === "nossa" && e.participante1 === ev.participante1
+    ).length;
+    if (amarelos === 2) {
+      await adicionarEvento({ ...ev, tipo: "encarnado", participante2: null });
+    }
+  }
+  recarregar();
+}
+
+// ---------- Fim de jogo ----------
+
+const dialogoFim = $("dialogo-fim");
+const fimComPen = $("fim-com-penaltis");
+
+function abrirFim() {
+  const empate = jogo.golos_nossos === jogo.golos_adversario;
+  $("form-fim").reset();
+  $("texto-fim").textContent = `Resultado: ${equipa.nome_equipa} ${jogo.golos_nossos}–${jogo.golos_adversario} ${jogo.nome_adversario}. Depois de terminar já não dá para registar eventos.`;
+  $("bloco-penaltis-fim").hidden = !empate;
+  $("campos-penaltis-fim").hidden = true;
+  $("erro-fim").hidden = true;
+  dialogoFim.showModal();
+}
+
+fimComPen.addEventListener("change", () => ($("campos-penaltis-fim").hidden = !fimComPen.checked));
+$("btn-cancelar-fim").addEventListener("click", () => dialogoFim.close());
+$("form-fim").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const empate = jogo.golos_nossos === jogo.golos_adversario;
+  let pen = {};
+  if (empate && fimComPen.checked) {
+    const n = (id) => Math.max(0, parseInt($(id).value, 10) || 0);
+    pen = { penaltis_nossos: n("fim-pen-nossos"), penaltis_adversario: n("fim-pen-adv") };
+    if (pen.penaltis_nossos === pen.penaltis_adversario) {
+      $("erro-fim").textContent = "Nos penáltis tem de haver um vencedor.";
+      $("erro-fim").hidden = false;
+      return;
+    }
+  }
+  const min = minutoAtual();
+  await adicionarEvento({ id_jogo: jogo.game_id, tipo: "fim_jogo", ...min });
+  await guardarRelogio(jogo.game_id, { periodo: "fim", aCorrer: false, inicioMs: null, acumulado: 0 });
+  await terminarJogo(jogo.game_id, pen);
+  dialogoFim.close();
+  recarregar();
+});
+
+// ---------- Ecrã ----------
+
+$("btn-apagar-jogo").addEventListener("click", async () => {
+  if (!confirm(`Apagar o jogo contra ${jogo.nome_adversario}? Os eventos do jogo também são apagados.`)) return;
+  const team_id = jogo.team_id;
+  await apagarJogo(jogo.game_id);
+  location.hash = `#/equipa/${team_id}`;
+});
+
+function recarregar() {
+  jogo = obterJogo(jogo.game_id);
+  eventos = listarEventos(jogo.game_id);
+  desenharTudo();
+}
+
+function desenharTudo() {
+  desenharPlacar();
+  desenharRelogio();
+  desenharControlos();
+  desenharBotoes();
+  desenharCronologia();
+  desenharEstatisticas();
+  desenharOnze();
+}
+
+export function mostrarJogo(game_id) {
+  sairJogo();
+  jogo = obterJogo(game_id);
+  if (!jogo) {
+    location.hash = "#/";
+    return;
+  }
+  equipa = obterEquipa(jogo.team_id);
+  jogadores = new Map(listarJogadores(jogo.team_id).map((j) => [j.id_jogador, j]));
+  eventos = listarEventos(game_id);
+  $("voltar-jogo").href = `#/equipa/${jogo.team_id}`;
+  document.title = `${equipa.nome_equipa} – ${jogo.nome_adversario} · FutTrack`;
+  desenharTudo();
+  temporizador = setInterval(() => {
+    if (jogo && ao_vivo()) desenharRelogio();
+  }, 250);
+}
+
+export function sairJogo() {
+  clearInterval(temporizador);
+  temporizador = null;
+  if (dialogoEvento.open) dialogoEvento.close();
+  if (dialogoFim.open) dialogoFim.close();
+}
