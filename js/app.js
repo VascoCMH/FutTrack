@@ -7,11 +7,11 @@ const vistaEquipas = document.getElementById("vista-equipas");
 const vistaEquipa = document.getElementById("vista-equipa");
 
 async function navegar() {
-  const m = location.hash.match(/^#\/equipa\/(\d+)$/);
+  const m = location.hash.match(/^#\/equipa\/(\d+)(?:\/(plantel))?$/);
   if (m) {
     vistaEquipas.hidden = true;
     vistaEquipa.hidden = false;
-    await mostrarEquipa(Number(m[1]));
+    await mostrarEquipa(Number(m[1]), m[2] || "jogos");
   } else {
     sairEquipa();
     vistaEquipa.hidden = true;

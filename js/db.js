@@ -45,6 +45,28 @@ CREATE TABLE IF NOT EXISTS games (
 );
 
 CREATE INDEX IF NOT EXISTS idx_games_team_data ON games (team_id, data DESC);
+
+CREATE TABLE IF NOT EXISTS jogadores (
+  id_jogador    INTEGER PRIMARY KEY AUTOINCREMENT,
+  team_id       INTEGER NOT NULL REFERENCES equipas(team_id) ON DELETE CASCADE,
+  nome_jogador  TEXT    NOT NULL,
+  numero        INTEGER CHECK (numero BETWEEN 0 AND 99),
+  nome_foto     TEXT,             -- nome do ficheiro da foto (guardada no IndexedDB)
+  alcunha       TEXT              -- se for NULL mostra-se o nome
+);
+
+CREATE INDEX IF NOT EXISTS idx_jogadores_team ON jogadores (team_id);
+
+-- Posições em que cada jogador pode jogar e com que nível.
+-- nivel: 4 = Natural, 3 = Eficiente, 2 = Competente, 1 = Pouco eficaz
+CREATE TABLE IF NOT EXISTS jogador_posicoes (
+  id_jogador  INTEGER NOT NULL REFERENCES jogadores(id_jogador) ON DELETE CASCADE,
+  posicao     TEXT    NOT NULL CHECK (posicao IN (
+                'GR', 'DD', 'DC', 'DE', 'ALD', 'ALE', 'MDC',
+                'MD', 'MC', 'ME', 'MOD', 'MOC', 'MOE', 'PL')),
+  nivel       INTEGER NOT NULL CHECK (nivel BETWEEN 1 AND 4),
+  PRIMARY KEY (id_jogador, posicao)
+);
 `;
 
 let SQL = null;
@@ -207,6 +229,59 @@ export function listarAdversarios(team_id) {
       ORDER BY g.nome_adversario COLLATE NOCASE`,
     [team_id]
   );
+}
+
+// ---------- Jogadores ----------
+
+function jogadorComPosicoes(j) {
+  j.posicoes = consultar(
+    `SELECT posicao, nivel FROM jogador_posicoes
+      WHERE id_jogador = ? ORDER BY nivel DESC`,
+    [j.id_jogador]
+  );
+  return j;
+}
+
+// Plantel da equipa, ordenado pelo número da camisola (sem número no fim).
+export function listarJogadores(team_id) {
+  return consultar(
+    `SELECT * FROM jogadores
+      WHERE team_id = ?
+      ORDER BY numero IS NULL, numero, COALESCE(alcunha, nome_jogador) COLLATE NOCASE`,
+    [team_id]
+  ).map(jogadorComPosicoes);
+}
+
+export function obterJogador(id_jogador) {
+  const j = consultar("SELECT * FROM jogadores WHERE id_jogador = ?", [id_jogador])[0];
+  return j ? jogadorComPosicoes(j) : null;
+}
+
+// posicoes: objeto { "DC": 4, "MDC": 3, ... }
+export async function criarJogador({ team_id, nome_jogador, numero, alcunha, foto, posicoes }) {
+  let nome_foto = null;
+  if (foto) {
+    nome_foto = `foto_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.png`;
+    await guardarImagem(nome_foto, foto);
+  }
+  db.run("BEGIN");
+  try {
+    db.run(
+      `INSERT INTO jogadores (team_id, nome_jogador, numero, nome_foto, alcunha)
+       VALUES (?, ?, ?, ?, ?)`,
+      [team_id, nome_jogador, numero ?? null, nome_foto, alcunha || null]
+    );
+    const [{ id }] = consultar("SELECT last_insert_rowid() AS id");
+    for (const [posicao, nivel] of Object.entries(posicoes || {})) {
+      db.run("INSERT INTO jogador_posicoes (id_jogador, posicao, nivel) VALUES (?, ?, ?)", [id, posicao, nivel]);
+    }
+    db.run("COMMIT");
+    await guardar();
+    return id;
+  } catch (e) {
+    db.run("ROLLBACK");
+    throw e;
+  }
 }
 
 // ---------- Imagens ----------

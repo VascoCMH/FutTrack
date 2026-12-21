@@ -9,6 +9,7 @@ import {
   listarAdversarios,
 } from "./db.js";
 import { el, elementoLogo, corTexto, formatarData, hojeISO, UrlsImagens } from "./util.js";
+import { mostrarPlantel } from "./vista-plantel.js";
 
 const urls = new UrlsImagens();
 let equipaAtual = null;
@@ -153,7 +154,15 @@ export function linhaJogo(jogo, equipa) {
 
 // ---------- Ecrã ----------
 
-export async function mostrarEquipa(team_id) {
+const secaoJogos = document.getElementById("secao-jogos");
+const secaoPlantel = document.getElementById("secao-plantel");
+const sepJogos = document.getElementById("sep-jogos");
+const sepPlantel = document.getElementById("sep-plantel");
+const btnNovoJogo = document.getElementById("btn-novo-jogo");
+const btnNovoJogador = document.getElementById("btn-novo-jogador");
+
+// separador: "jogos" ou "plantel"
+export async function mostrarEquipa(team_id, separador = "jogos") {
   const equipa = obterEquipa(team_id);
   if (!equipa) {
     location.hash = "#/";
@@ -172,7 +181,20 @@ export async function mostrarEquipa(team_id) {
   nomeEquipa.textContent = equipa.nome_equipa;
   document.title = `${equipa.nome_equipa} · FutTrack`;
 
-  desenharJogos();
+  sepJogos.href = `#/equipa/${equipa.team_id}`;
+  sepPlantel.href = `#/equipa/${equipa.team_id}/plantel`;
+  const emPlantel = separador === "plantel";
+  sepJogos.classList.toggle("ativo", !emPlantel);
+  sepPlantel.classList.toggle("ativo", emPlantel);
+  sepJogos.toggleAttribute("aria-current", !emPlantel);
+  sepPlantel.toggleAttribute("aria-current", emPlantel);
+  secaoJogos.hidden = emPlantel;
+  secaoPlantel.hidden = !emPlantel;
+  btnNovoJogo.hidden = emPlantel;
+  btnNovoJogador.hidden = !emPlantel;
+
+  if (emPlantel) await mostrarPlantel(equipa);
+  else desenharJogos();
 }
 
 function desenharJogos() {
