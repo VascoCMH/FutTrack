@@ -265,6 +265,27 @@ export function obterEquipa(team_id) {
   );
 }
 
+// Atualiza uma equipa. Se imagemAlterada for true, troca (ou remove, se imagem for null) o logotipo.
+export async function atualizarEquipa({ team_id, nome_equipa, cor_principal, cor_secundaria, imagem, imagemAlterada }) {
+  const atual = obterEquipa(team_id);
+  if (!atual) throw new Error("Equipa não existe");
+  let nome_imagem = atual.nome_imagem;
+  if (imagemAlterada) {
+    nome_imagem = null;
+    if (imagem) {
+      nome_imagem = `logo_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.png`;
+      await guardarImagem(nome_imagem, imagem);
+    }
+  }
+  db.run(
+    `UPDATE equipas SET nome_equipa = ?, cor_principal = ?, cor_secundaria = ?, nome_imagem = ?
+      WHERE team_id = ?`,
+    [nome_equipa, cor_principal, cor_secundaria, nome_imagem, team_id]
+  );
+  await guardar();
+  if (imagemAlterada && atual.nome_imagem) await apagarImagem(atual.nome_imagem);
+}
+
 // ---------- Jogos ----------
 
 export function listarJogos(team_id, limite = 50) {

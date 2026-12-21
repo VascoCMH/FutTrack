@@ -14,6 +14,7 @@ import {
 import { el, elementoLogo, corTexto, formatarData, hojeISO, UrlsImagens } from "./util.js";
 import { mostrarPlantel } from "./vista-plantel.js";
 import { mostrarTatica } from "./vista-tatica.js";
+import { editarEquipa } from "./vista-equipas.js";
 import { nomeMostrado } from "./vista-plantel.js";
 import { nomePosicao, NIVEIS, legendaNiveis } from "./posicoes.js";
 import { nivelNaPosicao, LUGARES_ONZE } from "./campo-onze.js";
@@ -21,6 +22,7 @@ import { lerMinuto } from "./eventos.js";
 
 const urls = new UrlsImagens();
 let equipaAtual = null;
+let separadorAtual = "jogos";
 let urlLogoAtual = null;
 
 const cabecalho = document.getElementById("cabecalho-equipa");
@@ -195,6 +197,7 @@ export async function mostrarEquipa(team_id, separador = "jogos") {
     return;
   }
   equipaAtual = equipa;
+  separadorAtual = separador;
   urls.libertar();
   urlLogoAtual = urls.criar(await obterImagem(equipa.nome_imagem));
 
@@ -267,6 +270,11 @@ function desenharJogos() {
     )
   );
 }
+
+document.getElementById("btn-editar-equipa").addEventListener("click", () => {
+  const equipa = equipaAtual;
+  editarEquipa(equipa, () => mostrarEquipa(equipa.team_id, separadorAtual));
+});
 
 export function sairEquipa() {
   equipaAtual = null;

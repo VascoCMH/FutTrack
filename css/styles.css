@@ -256,9 +256,12 @@ a.equipa:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px
     linear-gradient(100deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.35) 100%),
     var(--cor1);
   border-bottom: 5px solid var(--cor2);
-  padding: calc(12px + env(safe-area-inset-top)) 20px 0;
+  padding: calc(6px + env(safe-area-inset-top)) 20px 0;
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  column-gap: 14px;
 }
-.cabecalho-equipa > * { max-width: 960px; margin-left: auto; margin-right: auto; }
 
 .voltar {
   display: inline-flex;
@@ -274,23 +277,32 @@ a.equipa:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px
 }
 .voltar:hover { opacity: 1; background: rgba(0, 0, 0, 0.15); }
 
-.identidade { display: flex; align-items: center; gap: 16px; padding: 10px 0 16px; }
-.identidade h1 { margin: 0; font-size: 28px; letter-spacing: -0.4px; line-height: 1.1; }
-.cabecalho-sub {
-  margin: 4px 0 0;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 1.5px;
-  opacity: 0.75;
+.identidade { display: flex; align-items: center; gap: 10px; padding: 4px 0 8px; min-width: 0; }
+.identidade h1 { margin: 0; font-size: 20px; letter-spacing: -0.3px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.cabecalho-equipa .logo.grande { width: 40px; height: 40px; border-width: 2px; box-shadow: 0 0 0 2px var(--cor2); }
+.cabecalho-equipa .logo.grande.sem-imagem { font-size: 14px; }
+
+.editar-equipa {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
 }
+.editar-equipa svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.editar-equipa:hover, .editar-equipa:focus-visible { opacity: 1; background: rgba(0, 0, 0, 0.18); }
 
-.logo.grande { width: 76px; height: 76px; border-width: 3px; box-shadow: 0 0 0 3px var(--cor2), 0 6px 18px rgba(0,0,0,0.35); }
-.logo.grande.sem-imagem { font-size: 26px; }
-
-.separadores { display: flex; gap: 4px; }
+.separadores { display: flex; gap: 4px; justify-self: end; align-self: end; }
 .separador {
-  padding: 10px 16px;
-  font-size: 13px;
+  padding: 8px 12px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 1px;
@@ -601,8 +613,10 @@ a.equipa:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px
   .resumo-numeros { display: grid; grid-template-columns: repeat(7, 1fr); width: 100%; }
   .numero { min-width: 0; padding: 6px 2px; }
   .numero .valor { font-size: 16px; }
-  .identidade h1 { font-size: 22px; }
-  .logo.grande { width: 60px; height: 60px; }
+  .cabecalho-equipa { grid-template-columns: auto 1fr; padding-left: 12px; padding-right: 12px; }
+  .cabecalho-equipa .voltar span { display: none; }
+  .separadores { grid-column: 1 / -1; justify-self: start; }
+  .identidade h1 { font-size: 17px; }
   .linha-campos { flex-direction: column; gap: 0; }
 }
 
@@ -627,8 +641,86 @@ a.equipa:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px
   color: var(--texto-suave);
   border-bottom: 1px solid var(--linha);
 }
-.cabecalho-plantel .cab-posicoes { text-align: right; }
+.cabecalho-plantel .cab-posicoes { justify-self: end; }
 .cabecalho-plantel .estat-plantel { color: var(--texto-suave); font-weight: 400; }
+.cab-ordenar {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.cab-ordenar:hover { color: var(--texto); }
+.cab-ordenar.ativa { color: var(--destaque); font-weight: 800; }
+.cab-ordenar:focus-visible { outline: 2px solid var(--destaque); outline-offset: 1px; }
+.seta-ordem { font-size: 8px; }
+
+/* Plantel no computador: lista à esquerda, destaques à direita. */
+.conteudo-plantel { max-width: 1240px; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
+.destaques-plantel { position: sticky; top: 16px; }
+.lista-destaques { display: grid; gap: 12px; }
+.destaque {
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.titulo-destaque {
+  margin: 0 0 10px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--texto-suave);
+}
+.destaque-principal, .seguinte-destaque {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 10px;
+}
+.destaque-principal { display: flex; align-items: center; gap: 12px; padding: 4px; }
+.destaque-principal:hover, .seguinte-destaque:hover { background: var(--superficie-2); }
+.foto-destaque {
+  flex: 0 0 auto;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--superficie-2);
+  border: 2px solid var(--destaque);
+}
+.foto-destaque img { width: 100%; height: 100%; object-fit: cover; }
+.foto-destaque.sem-foto { font-size: 18px; }
+.info-destaque { display: grid; min-width: 0; }
+.nome-destaque { font-weight: 800; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.valor-destaque { font-size: 24px; font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--destaque); }
+.valor-destaque small { font-size: 12px; font-weight: 600; color: var(--texto-suave); }
+.sub-destaque { font-size: 11px; color: var(--texto-suave); }
+.seguintes-destaque { display: grid; margin-top: 6px; border-top: 1px solid var(--linha); padding-top: 6px; }
+.seguinte-destaque { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; padding: 5px 6px; font-size: 13px; }
+.lugar-destaque { color: var(--texto-suave); }
+.nome-seguinte { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.valor-seguinte { font-weight: 800; font-variant-numeric: tabular-nums; }
+.sem-destaque { margin: 0; font-size: 13px; color: var(--texto-suave); }
+
+@media (max-width: 900px) {
+  .conteudo-plantel { grid-template-columns: minmax(0, 1fr); max-width: 960px; }
+  .destaques-plantel { display: none; }
+}
 
 .lista-plantel { list-style: none; margin: 0; padding: 0; }
 .lista-plantel li { border-bottom: 1px solid var(--linha); }
@@ -931,19 +1023,10 @@ a.equipa:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px
    Tactics board
    ===================================================================== */
 
-/* Página sem scroll: o cabeçalho encolhe e o quadro ocupa o resto do ecrã. */
+/* Página sem scroll: o quadro ocupa o resto do ecrã. */
 body.sem-scroll { height: 100dvh; overflow: hidden; overscroll-behavior: none; padding-bottom: 0; }
 body.sem-scroll #vista-equipa { height: 100dvh; display: flex; flex-direction: column; }
-body.sem-scroll .cabecalho-equipa { flex: 0 0 auto; padding-top: calc(6px + env(safe-area-inset-top)); }
-body.sem-scroll .cabecalho-equipa > * { max-width: none; }
-body.sem-scroll .cabecalho-equipa { display: grid; grid-template-columns: auto auto 1fr; align-items: center; column-gap: 14px; }
-body.sem-scroll .identidade { padding: 4px 0 8px; gap: 10px; }
-body.sem-scroll .identidade h1 { font-size: 18px; }
-body.sem-scroll .cabecalho-sub { display: none; }
-body.sem-scroll .logo.grande { width: 36px; height: 36px; border-width: 2px; box-shadow: 0 0 0 2px var(--cor2); }
-body.sem-scroll .logo.grande.sem-imagem { font-size: 13px; }
-body.sem-scroll .separadores { justify-self: end; align-self: end; }
-body.sem-scroll .separador { padding: 8px 12px; font-size: 12px; }
+body.sem-scroll .cabecalho-equipa { flex: 0 0 auto; }
 
 .conteudo-tatica {
   width: 100%;
@@ -1001,23 +1084,41 @@ body.sem-scroll .separador { padding: 8px 12px; font-size: 12px; }
 
 .btn.pequeno { padding: 8px 12px; font-size: 13px; }
 
-.opcoes-tatica { position: relative; margin-left: auto; }
-.opcoes-tatica summary { list-style: none; display: inline-block; }
-.opcoes-tatica summary::-webkit-details-marker { display: none; }
-.opcoes-tatica[open] summary { background: var(--superficie-2); }
-.painel-opcoes {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 8px);
-  z-index: 20;
-  width: 250px;
+.btn-opcoes-tatica { margin-left: auto; }
+.btn-opcoes-tatica[aria-expanded="true"] { background: var(--superficie-2); }
+
+/* Quadro e opções lado a lado. No computador as opções ficam sempre à direita;
+   em ecrãs estreitos abrem por cima do quadro com o botão "Opções". */
+.corpo-tatica { position: relative; flex: 1 1 auto; min-height: 0; display: flex; gap: 14px; }
+.corpo-tatica .area-quadro { flex: 1 1 auto; min-width: 0; }
+.lateral-tatica {
+  flex: 0 0 260px;
+  align-self: flex-start;
+  max-height: 100%;
+  overflow-y: auto;
   display: grid;
   gap: 12px;
   padding: 14px;
   background: var(--superficie);
   border: 1px solid var(--linha);
   border-radius: 12px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+.bloco-ultimo-onze { display: grid; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--linha); }
+.bloco-ultimo-onze .btn { width: 100%; }
+.btn-opcoes-tatica { display: none; }
+
+@media (max-width: 999px) {
+  .btn-opcoes-tatica { display: inline-flex; }
+  .lateral-tatica {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: 0;
+    z-index: 20;
+    width: 260px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  }
+  .lateral-tatica.aberto { display: grid; }
 }
 .controlo { display: grid; gap: 6px; font-size: 12px; color: var(--texto-suave); }
 .controlo select {
@@ -1088,9 +1189,9 @@ body.sem-scroll .separador { padding: 8px 12px; font-size: 12px; }
   filter: drop-shadow(0 0.15px 0.3px rgba(0, 0, 0, 0.6));
 }
 .desenho.circulo, .desenho.quadrado { fill: color-mix(in srgb, var(--c) 16%, transparent); }
-.desenho.seta { stroke-width: 0.6; }
+.desenho.seta, .desenho.linha { stroke-width: 0.6; }
 .quadro[data-ferramenta="borracha"] .desenho { pointer-events: visiblePainted; cursor: pointer; }
-.quadro[data-ferramenta="borracha"] .desenho.seta { stroke-width: 1.4; }
+.quadro[data-ferramenta="borracha"] .desenho.seta, .quadro[data-ferramenta="borracha"] .desenho.linha { stroke-width: 1.4; }
 .quadro[data-ferramenta="borracha"] .desenho:hover { stroke-dasharray: 1 0.8; opacity: 0.7; }
 
 .banco {
@@ -1207,10 +1308,6 @@ body.sem-scroll .separador { padding: 8px 12px; font-size: 12px; }
 }
 
 @media (max-width: 700px) {
-  body.sem-scroll .cabecalho-equipa { grid-template-columns: auto 1fr; padding-left: 12px; padding-right: 12px; }
-  body.sem-scroll .voltar span { display: none; }
-  body.sem-scroll .separadores { grid-column: 1 / -1; justify-self: start; }
-  body.sem-scroll .identidade h1 { font-size: 16px; }
   .conteudo-tatica { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); gap: 8px; }
   .barra-tatica { gap: 8px; }
   .ferramenta { width: 34px; }

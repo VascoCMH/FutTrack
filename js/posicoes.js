@@ -27,7 +27,7 @@ export const NIVEIS = {
 };
 
 // Ordem usada para mostrar as posições em texto (da baliza para o ataque).
-const ORDEM = ["GR", "DD", "DC", "DE", "ALD", "ALE", "MDC", "MD", "MC", "ME", "MOD", "MOC", "MOE", "PL"];
+export const ORDEM = ["GR", "DD", "DC", "DE", "ALD", "ALE", "MDC", "MD", "MC", "ME", "MOD", "MOC", "MOE", "PL"];
 
 export function nomePosicao(id) {
   return POSICOES.find((p) => p.id === id)?.nome || id;

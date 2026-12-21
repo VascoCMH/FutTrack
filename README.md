@@ -84,7 +84,7 @@ Tabela `jogador_posicoes` (uma linha por posição em que o jogador pode jogar):
 
 Uma posição sem linha nesta tabela quer dizer que o jogador não joga lá.
 
-Tabela `quadros_taticos`: guarda, para cada equipa (`team_id`), o estado do Tactics board em JSON (formações, posições dos ímanes, nomes dados aos ímanes sem jogador, cores do adversário, posição da bola e desenhos: setas, círculos e quadrados).
+Tabela `quadros_taticos`: guarda, para cada equipa (`team_id`), o estado do Tactics board em JSON (formações, posições dos ímanes, nomes dados aos ímanes sem jogador, cores do adversário, posição da bola e desenhos: setas, linhas, círculos e quadrados). A formação `ultimo` põe o onze do último jogo in depth nos sítios onde jogou.
 
 O ficheiro SQLite e as imagens dos logotipos são guardados no IndexedDB do browser. Os logotipos são reduzidos para 256×256 px em PNG.
 
@@ -94,14 +94,14 @@ O ficheiro SQLite e as imagens dos logotipos são guardados no IndexedDB do brow
 - `css/styles.css`: estilos
 - `js/db.js`: base de dados (SQLite + IndexedDB)
 - `js/app.js`: arranque e navegação entre ecrãs
-- `js/vista-equipas.js`: lista de equipas e criação de equipas
+- `js/vista-equipas.js`: lista de equipas, criação e edição de equipas (o lápis no cabeçalho da equipa)
 - `js/vista-equipa.js`: página da equipa, últimos jogos e registo de jogos (simples ou in depth)
 - `js/vista-jogo.js`: ecrã de um jogo: marcador, cronómetro, botões de eventos, cronologia, estatísticas e onze em campo
 - `js/eventos.js`: tipos de evento, ícones e minutos (45+2)
 - `js/estatisticas.js`: estatísticas de cada jogador (jogos, minutos, golos, assistências, faltas, cartões…)
 - `js/formacoes.js`: formações do Tactics board
 - `js/campo-onze.js`: campo com o onze (grelha de lugares para escolher os titulares e onze inicial no ecrã do jogo, com símbolos de substituição e cartões)
-- `js/vista-plantel.js`: plantel, ficha do jogador e criação de jogadores
+- `js/vista-plantel.js`: plantel (ordenável por coluna, com destaques ao lado no computador), ficha do jogador e criação de jogadores
 - `js/vista-tatica.js`: Tactics board (ímanes que se arrastam)
 - `js/posicoes.js`: posições do campo e níveis
 - `js/zona-imagem.js`: zona para arrastar imagens (logotipos e fotos)
