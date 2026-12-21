@@ -58,6 +58,8 @@ Tabela `jogador_posicoes` (uma linha por posição em que o jogador pode jogar):
 
 Uma posição sem linha nesta tabela quer dizer que o jogador não joga lá.
 
+Tabela `quadros_taticos`: guarda, para cada equipa (`team_id`), o estado do Tactics board em JSON (formações, posições dos ímanes, nomes dados aos ímanes sem jogador, cores do adversário, posição da bola e desenhos: setas, círculos e quadrados).
+
 O ficheiro SQLite e as imagens dos logotipos são guardados no IndexedDB do browser. Os logotipos são reduzidos para 256×256 px em PNG.
 
 ## Estrutura
@@ -69,6 +71,7 @@ O ficheiro SQLite e as imagens dos logotipos são guardados no IndexedDB do brow
 - `js/vista-equipas.js`: lista de equipas e criação de equipas
 - `js/vista-equipa.js`: página da equipa, últimos jogos e registo de jogos
 - `js/vista-plantel.js`: plantel, ficha do jogador e criação de jogadores
+- `js/vista-tatica.js`: Tactics board (ímanes que se arrastam)
 - `js/posicoes.js`: posições do campo e níveis
 - `js/zona-imagem.js`: zona para arrastar imagens (logotipos e fotos)
 - `js/util.js`: funções partilhadas

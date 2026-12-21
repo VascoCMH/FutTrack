@@ -45,6 +45,7 @@
       <nav class="separadores" aria-label="Secções da equipa">
         <a id="sep-jogos" class="separador">Jogos</a>
         <a id="sep-plantel" class="separador">Plantel</a>
+        <a id="sep-tatica" class="separador">Tactics board</a>
       </nav>
     </header>
 
@@ -78,6 +79,61 @@
         <p id="estado-plantel" class="estado pequeno" hidden></p>
         <ul id="lista-plantel" class="lista-plantel"></ul>
       </section>
+    </main>
+
+    <main id="secao-tatica" class="conteudo-tatica" hidden>
+      <div class="barra-tatica">
+        <div class="ferramentas" role="radiogroup" aria-label="Ferramenta">
+          <button type="button" class="ferramenta ativa" data-ferramenta="mover" title="Mover ímanes" aria-label="Mover ímanes">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.2V5.5a1.5 1.5 0 0 1 3 0v5m0-1.5a1.5 1.5 0 0 1 3 0v1.5m0-.5a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.8-2.4L4.4 14a1.5 1.5 0 0 1 2.3-1.9L9 14.5"/></svg>
+          </button>
+          <button type="button" class="ferramenta" data-ferramenta="seta" title="Desenhar seta" aria-label="Desenhar seta">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5m0 0h-8m8 0v8"/></svg>
+          </button>
+          <button type="button" class="ferramenta" data-ferramenta="circulo" title="Desenhar círculo" aria-label="Desenhar círculo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/></svg>
+          </button>
+          <button type="button" class="ferramenta" data-ferramenta="quadrado" title="Desenhar quadrado" aria-label="Desenhar quadrado">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="1"/></svg>
+          </button>
+          <button type="button" class="ferramenta" data-ferramenta="borracha" title="Apagar um desenho" aria-label="Apagar um desenho">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 19-4-4L14.5 4.5l5 5L11 18m-3 1h12M9.5 9.5l5 5"/></svg>
+          </button>
+        </div>
+        <div class="cores-desenho" role="radiogroup" aria-label="Cor do desenho">
+          <button type="button" class="cor-desenho ativa" data-cor="#ffffff" style="--c:#ffffff" aria-label="Branco"></button>
+          <button type="button" class="cor-desenho" data-cor="#facc15" style="--c:#facc15" aria-label="Amarelo"></button>
+          <button type="button" class="cor-desenho" data-cor="#ef4444" style="--c:#ef4444" aria-label="Vermelho"></button>
+          <button type="button" class="cor-desenho" data-cor="#38bdf8" style="--c:#38bdf8" aria-label="Azul"></button>
+        </div>
+        <button id="tatica-limpar" type="button" class="btn secundario pequeno">Limpar desenhos</button>
+
+        <details class="opcoes-tatica">
+          <summary class="btn secundario pequeno">Opções</summary>
+          <div class="painel-opcoes">
+            <label class="controlo">
+              <span>A nossa formação</span>
+              <select id="tatica-formacao"></select>
+            </label>
+            <label class="controlo">
+              <span>Formação adversário</span>
+              <select id="tatica-formacao-adv"></select>
+            </label>
+            <label class="controlo cor-mini">
+              <span>Cores adversário</span>
+              <span class="duas-cores">
+                <input id="tatica-cor-adv1" type="color" value="#e8590c" aria-label="Cor principal do adversário">
+                <input id="tatica-cor-adv2" type="color" value="#111111" aria-label="Cor secundária do adversário">
+              </span>
+            </label>
+            <button id="tatica-repor" type="button" class="btn secundario">Repor posições</button>
+            <p class="dica-tatica">Clique direito num jogador para o destacar (no telemóvel: carregar sem largar). Clique direito e arrastar desenha uma seta. Clique direito num sítio vazio apaga o último desenho. Duplo clique num íman sem jogador para lhe dar um nome.</p>
+          </div>
+        </details>
+      </div>
+      <div id="area-quadro" class="area-quadro">
+        <div id="quadro" class="quadro" aria-label="Quadro tático"></div>
+      </div>
     </main>
 
     <button id="btn-novo-jogo" class="fab" type="button" aria-label="Registar jogo" title="Registar jogo">

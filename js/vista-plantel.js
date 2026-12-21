@@ -1,5 +1,5 @@
 // Separador "Plantel": lista de jogadores, ficha de cada jogador e formulário de novo jogador.
-import { listarJogadores, obterJogador, criarJogador, obterImagem } from "./db.js";
+import { listarJogadores, obterJogador, criarJogador, atualizarJogador, apagarJogador, obterImagem } from "./db.js";
 import { el, corTexto, iniciais, UrlsImagens } from "./util.js";
 import { campoPosicoes, legendaNiveis, resumoPosicoes, nomePosicao, NIVEIS } from "./posicoes.js";
 import { ligarZonaImagem } from "./zona-imagem.js";
@@ -95,6 +95,19 @@ async function abrirFicha(id_jogador) {
       )
     : el("p", { class: "sem-posicoes" }, "Ainda não tem posições definidas.");
 
+  const btnEditar = el("button", { class: "btn secundario", type: "button" }, "Editar");
+  btnEditar.addEventListener("click", () => {
+    dialogoFicha.close();
+    abrirFormulario(j);
+  });
+  const btnApagar = el("button", { class: "btn perigo", type: "button" }, "Remover do plantel");
+  btnApagar.addEventListener("click", async () => {
+    if (!confirm(`Remover ${nomeMostrado(j)} do plantel? Isto não se pode desfazer.`)) return;
+    await apagarJogador(j.id_jogador);
+    dialogoFicha.close();
+    await mostrarPlantel(equipa);
+  });
+
   const fechar = el("button", { class: "fechar-ficha", type: "button", "aria-label": "Fechar" }, "×");
   fechar.addEventListener("click", () => dialogoFicha.close());
 
@@ -141,7 +154,8 @@ async function abrirFicha(id_jogador) {
           el("dd", {}, j.alcunha || "—"),
           el("dt", {}, "Número"),
           el("dd", {}, j.numero ?? "—")
-        )
+        ),
+        el("div", { class: "acoes-ficha" }, btnEditar, btnApagar)
       )
     )
   );
@@ -152,7 +166,7 @@ dialogoFicha.addEventListener("click", (e) => {
   if (e.target === dialogoFicha) dialogoFicha.close(); // clicar fora fecha
 });
 
-// ---------- Novo jogador ----------
+// ---------- Novo jogador / editar jogador ----------
 
 const dialogo = document.getElementById("dialogo-jogador");
 const form = document.getElementById("form-jogador");
@@ -175,6 +189,8 @@ const foto = ligarZonaImagem({
 });
 
 let niveis = {};
+let aEditar = null; // jogador a editar (null = jogador novo)
+const tituloForm = form.querySelector("h2");
 
 // Cada clique passa ao nível seguinte: Não joga → Natural → Eficiente → Competente → Pouco eficaz → Não joga
 function rodarNivel(posicao) {
@@ -189,17 +205,27 @@ function desenharEditor() {
   editorCampo.replaceChildren(campoPosicoes(niveis, rodarNivel));
 }
 
-function abrirFormulario() {
+async function abrirFormulario(jogador = null) {
+  aEditar = jogador;
   form.reset();
   foto.limpar();
   niveis = {};
   erro.hidden = true;
+  tituloForm.textContent = jogador ? "Editar jogador" : "Novo jogador";
+  btnGuardar.textContent = jogador ? "Guardar alterações" : "Adicionar jogador";
+  if (jogador) {
+    campoNome.value = jogador.nome_jogador;
+    campoAlcunha.value = jogador.alcunha || "";
+    campoNumero.value = jogador.numero ?? "";
+    niveis = Object.fromEntries(jogador.posicoes.map((p) => [p.posicao, p.nivel]));
+    foto.mostrar(await obterImagem(jogador.nome_foto));
+  }
   desenharEditor();
   dialogo.showModal();
   campoNome.focus();
 }
 
-document.getElementById("btn-novo-jogador").addEventListener("click", abrirFormulario);
+document.getElementById("btn-novo-jogador").addEventListener("click", () => abrirFormulario());
 document.getElementById("btn-cancelar-jogador").addEventListener("click", () => dialogo.close());
 
 form.addEventListener("submit", async (e) => {
@@ -222,14 +248,18 @@ form.addEventListener("submit", async (e) => {
   erro.hidden = true;
   btnGuardar.disabled = true;
   try {
-    await criarJogador({
-      team_id: equipa.team_id,
+    const dados = {
       nome_jogador: nome,
       alcunha: campoAlcunha.value.trim() || null,
       numero,
       foto: foto.obter(),
       posicoes: niveis,
-    });
+    };
+    if (aEditar) {
+      await atualizarJogador({ ...dados, id_jogador: aEditar.id_jogador, fotoAlterada: foto.alterada() });
+    } else {
+      await criarJogador({ ...dados, team_id: equipa.team_id });
+    }
     dialogo.close();
     await mostrarPlantel(equipa);
   } catch (err) {
