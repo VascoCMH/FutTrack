@@ -13,8 +13,7 @@ import {
 import { el, corTexto, formatarData } from "./util.js";
 import { nomeMostrado } from "./vista-plantel.js";
 import { TIPOS, iconeEvento, textoMinuto, lerMinuto, equipaDoGolo, RESULTADOS_PENALTI } from "./eventos.js";
-import { campoOnze, lugaresEmCampo } from "./campo-onze.js";
-import { lugaresFormacao } from "./formacoes.js";
+import { campoOnze, lugaresTitulares } from "./campo-onze.js";
 
 let jogo = null;
 let equipa = null;
@@ -195,40 +194,90 @@ function onze() {
   return { emCampo, banco, expulsos, amarelos };
 }
 
-function linhaBanco(j, amarelos, expulso) {
+// O que aconteceu a cada jogador nosso: quando entrou ou saiu (e com quem trocou) e os cartões.
+function historias() {
+  const h = new Map();
+  const de = (id) => {
+    if (!h.has(id)) h.set(id, { saidas: [], entradas: [], amarelos: 0, vermelho: null });
+    return h.get(id);
+  };
+  const ordem = [...eventos].sort((a, b) => a.id_evento - b.id_evento);
+  for (const ev of ordem) {
+    if (ev.equipa !== "nossa") continue;
+    const min = textoMinuto(ev);
+    if (ev.tipo === "substituicao") {
+      if (ev.participante1 != null) de(ev.participante1).saidas.push({ min, outro: ev.participante2 });
+      if (ev.participante2 != null) de(ev.participante2).entradas.push({ min, outro: ev.participante1 });
+    } else if (ev.tipo === "amarelo" && ev.participante1 != null) de(ev.participante1).amarelos++;
+    else if (ev.tipo === "encarnado" && ev.participante1 != null) de(ev.participante1).vermelho = min || "?";
+  }
+  return h;
+}
+
+// Símbolos no canto superior direito do jogador: substituição, cartões e expulsão.
+function simbolosJogador(id, h, mostrarEntrada = false) {
+  const x = h.get(id);
+  if (!x) return [];
+  const sim = [];
+  if (mostrarEntrada) {
+    for (const e of x.entradas) {
+      sim.push(el("span", { class: "sim entrou", title: `Entrou${e.min ? " aos " + e.min : ""}${e.outro != null ? " para o lugar de " + nomeJogador(e.outro) : ""}` }, `▲${e.min ? " " + e.min : ""}`));
+    }
+  }
+  for (const s of x.saidas) {
+    sim.push(el("span", { class: "sim saiu", title: `Saiu${s.min ? " aos " + s.min : ""}${s.outro != null ? "; entrou " + nomeJogador(s.outro) : ""}` }, `▼${s.min ? " " + s.min : ""}`));
+  }
+  if (x.amarelos && !x.vermelho) sim.push(el("span", { class: "cartao-mini amarelo", title: "Amarelo" }));
+  if (x.vermelho) {
+    if (x.amarelos >= 2) sim.push(el("span", { class: "cartao-mini amarelo", title: "Segundo amarelo" }));
+    sim.push(el("span", { class: "cartao-mini encarnado", title: `Expulso${x.vermelho !== "?" ? " aos " + x.vermelho : ""}` }));
+  }
+  return sim;
+}
+
+function linhaBanco(j, h) {
+  const x = h.get(j.id_jogador);
   return el(
     "li",
-    { class: `linha-onze${expulso ? " expulso" : ""}` },
+    { class: `linha-onze${x?.entradas.length ? " entrou" : ""}${x?.vermelho ? " expulso" : ""}` },
     el(
       "span",
       { class: "camisola", "--cor1": equipa.cor_principal, "--cor2": equipa.cor_secundaria, "--texto": corTexto(equipa.cor_principal) },
       j.numero ?? "–"
     ),
     el("span", { class: "nome-onze" }, nomeMostrado(j)),
-    amarelos ? el("span", { class: "cartao-mini amarelo", title: "Amarelo" }) : null,
-    expulso ? el("span", { class: "cartao-mini encarnado", title: "Expulso" }) : null
+    el("span", { class: "simbolos-banco" }, ...simbolosJogador(j.id_jogador, h, true))
   );
 }
 
+// O campo mostra sempre o onze inicial; as substituições e expulsões aparecem como símbolos.
 function desenharOnze() {
   const painel = emCampoEl.closest(".painel");
   painel.hidden = jogo.modo !== "detalhado";
   if (painel.hidden) return;
-  const { emCampo, banco, expulsos, amarelos } = onze();
-  const lugares = lugaresEmCampo(emCampo, jogadores, lugaresFormacao(jogo.formacao));
-  $("titulo-onze").textContent = `${ao_vivo() ? "Em campo" : "Em campo no fim"} (${lugares.length})${jogo.formacao ? " · " + jogo.formacao : ""}`;
+  const h = historias();
+  const titulares = eventos.filter((ev) => ev.tipo === "titular" && ev.equipa === "nossa").sort((a, b) => a.id_evento - b.id_evento);
+  const lugares = lugaresTitulares(titulares, jogadores);
+  $("titulo-onze").textContent = `Onze inicial (${lugares.length})`;
   emCampoEl.replaceChildren(
-    campoOnze(lugares, {
-      equipa,
-      extra: (l) => (amarelos.get(l.jogador.id_jogador) ? el("span", { class: "cartao-mini amarelo cartao-lugar", title: "Amarelo" }) : null),
-    })
+    campoOnze(lugares, { equipa, simbolos: (l) => simbolosJogador(l.jogador.id_jogador, h) })
   );
-  const fora = [...expulsos].map((id) => jogadores.get(id)).filter(Boolean);
-  bancoEl.replaceChildren(
-    ...banco.map((j) => linhaBanco(j, amarelos.get(j.id_jogador), false)),
-    ...fora.map((j) => linhaBanco(j, 0, true))
-  );
-  $("bloco-banco").hidden = !banco.length && !fora.length;
+
+  // Suplentes: os convocados para o banco e quem entrou (primeiro quem entrou).
+  const idsTitulares = new Set(titulares.map((t) => t.participante1));
+  const ids = new Set();
+  for (const ev of eventos) {
+    if (ev.equipa !== "nossa") continue;
+    if (ev.tipo === "suplente" && ev.participante1 != null) ids.add(ev.participante1);
+    if (ev.tipo === "substituicao" && ev.participante2 != null) ids.add(ev.participante2);
+  }
+  const suplentes = [...ids]
+    .filter((id) => !idsTitulares.has(id))
+    .map((id) => jogadores.get(id))
+    .filter(Boolean)
+    .sort((a, b) => (h.get(b.id_jogador)?.entradas.length ? 1 : 0) - (h.get(a.id_jogador)?.entradas.length ? 1 : 0) || (a.numero ?? 999) - (b.numero ?? 999));
+  bancoEl.replaceChildren(...suplentes.map((j) => linhaBanco(j, h)));
+  $("bloco-banco").hidden = !suplentes.length;
 }
 
 // ---------- Marcador ----------

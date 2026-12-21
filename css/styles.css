@@ -1584,7 +1584,7 @@ select.minuto-input, .detalhe-nossos select, .linha-titular select {
 .campo-onze {
   position: relative;
   width: 100%;
-  aspect-ratio: 1 / 0.92;
+  aspect-ratio: 1 / 1.15;
   border-radius: 12px;
   overflow: hidden;
   background:
@@ -1664,7 +1664,50 @@ button.lugar:hover { background: rgba(255, 255, 255, 0.12); }
   border: 2px solid #1a3d24;
 }
 .nivel-0 { background: #8a8f8b; }
-.cartao-lugar { position: absolute; top: 2px; left: 24%; width: 8px; height: 11px; }
+
+/* Símbolos no canto superior direito do jogador (substituição, cartões, expulsão) */
+.simbolos-lugar {
+  position: absolute;
+  top: -3px;
+  left: calc(50% + max(12px, 3.6cqw));
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  z-index: 2;
+}
+.simbolos-lugar .cartao-mini { width: 8px; height: 11px; }
+.sim {
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+  color: #fff;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.sim.saiu { background: #d63a3a; }
+.sim.entrou { background: #1f9b4d; }
+.simbolos-banco { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+.linha-onze.entrou .nome-onze { font-weight: 700; }
+
+/* Escolha livre do onze: arrastar jogadores */
+.lugar.arrastavel { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.lugar.a-arrastar { cursor: grabbing; z-index: 5; background: rgba(255, 255, 255, 0.15); }
+.lugar.a-sair { opacity: 0.4; }
+.camisola.fantasma {
+  position: fixed;
+  z-index: 20;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 31px;
+  font-size: 13px;
+  border-bottom-width: 3px;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5));
+}
+.contagem-onze { font-size: 13px; font-weight: 700; color: var(--texto-suave); }
 
 .em-campo { padding: 10px; }
 
@@ -1686,8 +1729,9 @@ button.lugar:hover { background: rgba(255, 255, 255, 0.12); }
 
 .barra-onze { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .botoes-onze { display: flex; gap: 6px; flex-wrap: wrap; }
-.campo-escolha { max-width: 440px; margin: 0 auto; }
+.campo-escolha { max-width: 400px; margin: 0 auto; }
 .dica-onze { margin: 10px 0; min-height: 34px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lista-escolha .nota { grid-column: 1 / -1; }
 .lista-escolha { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-bottom: 16px; }
 .chip-jogador {
   display: grid;
