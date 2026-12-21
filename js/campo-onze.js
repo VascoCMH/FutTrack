@@ -34,7 +34,8 @@ export function nivelNaPosicao(jogador, pos) {
 // lugares: [{ pos, x, y, jogador }]
 // opções: equipa, ativo (índice do lugar escolhido), aoClicar(índice), mostrarNivel,
 //         simbolos(lugar) -> elementos a mostrar no canto superior direito do jogador
-export function campoOnze(lugares, { equipa, ativo = null, aoClicar = null, mostrarNivel = false, simbolos = null } = {}) {
+//         simbolosEsq(lugar) -> elementos a mostrar no canto superior esquerdo (golos e assistências)
+export function campoOnze(lugares, { equipa, ativo = null, aoClicar = null, mostrarNivel = false, simbolos = null, simbolosEsq = null } = {}) {
   const campo = el(
     "div",
     { class: `campo-onze${aoClicar ? " editavel" : ""}` },
@@ -70,6 +71,8 @@ export function campoOnze(lugares, { equipa, ativo = null, aoClicar = null, most
     ];
     const sim = simbolos ? (simbolos(l) || []).filter(Boolean) : [];
     if (sim.length) filhos.push(el("span", { class: "simbolos-lugar" }, ...sim));
+    const simEsq = simbolosEsq ? (simbolosEsq(l) || []).filter(Boolean) : [];
+    if (simEsq.length) filhos.push(el("span", { class: "simbolos-lugar esq" }, ...simEsq));
     let no;
     if (aoClicar) {
       no = el("button", { type: "button", ...props }, ...filhos);

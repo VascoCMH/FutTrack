@@ -185,27 +185,33 @@
         <p class="dica-jogo">Os eventos ficam no minuto do cronómetro. Podes mudar o minuto antes de escolher o jogador.</p>
       </section>
 
-      <div class="grelha-jogo">
-        <section class="painel">
+      <!-- No telemóvel cada secção tem o seu separador. -->
+      <nav id="abas-jogo" class="abas-jogo" role="tablist" aria-label="Secções do jogo">
+        <button type="button" role="tab" class="aba-jogo" data-aba="cronologia">Cronologia</button>
+        <button type="button" role="tab" class="aba-jogo" data-aba="onze">Onze</button>
+        <button type="button" role="tab" class="aba-jogo" data-aba="estatisticas">Estatísticas</button>
+      </nav>
+
+      <div id="grelha-jogo" class="grelha-jogo">
+        <section id="painel-onze" class="painel painel-onze" data-aba="onze">
+          <div class="painel-titulo"><h2 id="titulo-onze">Em campo</h2></div>
+          <div id="em-campo" class="em-campo"></div>
+          <div id="bloco-banco">
+            <span class="rotulo">Suplentes</span>
+            <ul id="banco" class="lista-onze suplentes"></ul>
+          </div>
+        </section>
+
+        <section class="painel painel-cronologia" data-aba="cronologia">
           <div class="painel-titulo"><h2>Cronologia</h2></div>
           <p id="estado-cronologia" class="estado pequeno" hidden></p>
           <ol id="cronologia" class="cronologia"></ol>
         </section>
 
-        <div class="coluna-lateral">
-          <section class="painel">
-            <div class="painel-titulo"><h2>Estatísticas</h2></div>
-            <div id="estatisticas" class="estatisticas"></div>
-          </section>
-          <section class="painel">
-            <div class="painel-titulo"><h2 id="titulo-onze">Em campo</h2></div>
-            <div id="em-campo" class="em-campo"></div>
-            <div id="bloco-banco">
-              <span class="rotulo">Suplentes</span>
-              <ul id="banco" class="lista-onze suplentes"></ul>
-            </div>
-          </section>
-        </div>
+        <section class="painel painel-estatisticas" data-aba="estatisticas">
+          <div class="painel-titulo"><h2>Estatísticas</h2></div>
+          <div id="estatisticas" class="estatisticas"></div>
+        </section>
       </div>
 
       <div class="acoes-fundo">

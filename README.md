@@ -96,7 +96,7 @@ O ficheiro SQLite e as imagens dos logotipos são guardados no IndexedDB do brow
 - `js/app.js`: arranque e navegação entre ecrãs
 - `js/vista-equipas.js`: lista de equipas, criação e edição de equipas (o lápis no cabeçalho da equipa)
 - `js/vista-equipa.js`: página da equipa, últimos jogos e registo de jogos (simples ou in depth)
-- `js/vista-jogo.js`: ecrã de um jogo: marcador, cronómetro, botões de eventos, cronologia, estatísticas e onze em campo
+- `js/vista-jogo.js`: ecrã de um jogo: marcador compacto, cronómetro, botões de eventos e três secções (onze com golos, assistências, substituições e cartões; cronologia, que depois do jogo só mostra golos, penáltis e cartões; estatísticas), em separadores no telemóvel
 - `js/eventos.js`: tipos de evento, ícones e minutos (45+2)
 - `js/estatisticas.js`: estatísticas de cada jogador (jogos, minutos, golos, assistências, faltas, cartões…)
 - `js/formacoes.js`: formações do Tactics board

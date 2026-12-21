@@ -198,7 +198,7 @@ function onze() {
 function historias() {
   const h = new Map();
   const de = (id) => {
-    if (!h.has(id)) h.set(id, { saidas: [], entradas: [], amarelos: 0, vermelho: null });
+    if (!h.has(id)) h.set(id, { saidas: [], entradas: [], amarelos: 0, vermelho: null, golos: 0, assistencias: 0 });
     return h.get(id);
   };
   const ordem = [...eventos].sort((a, b) => a.id_evento - b.id_evento);
@@ -210,6 +210,10 @@ function historias() {
       if (ev.participante2 != null) de(ev.participante2).entradas.push({ min, outro: ev.participante1 });
     } else if (ev.tipo === "amarelo" && ev.participante1 != null) de(ev.participante1).amarelos++;
     else if (ev.tipo === "encarnado" && ev.participante1 != null) de(ev.participante1).vermelho = min || "?";
+    else if (ev.tipo === "golo" || (ev.tipo === "penalti" && ev.resultado === "golo")) {
+      if (ev.participante1 != null) de(ev.participante1).golos++;
+      if (ev.tipo === "golo" && ev.participante2 != null) de(ev.participante2).assistencias++;
+    }
   }
   return h;
 }
@@ -235,6 +239,21 @@ function simbolosJogador(id, h, mostrarEntrada = false) {
   return sim;
 }
 
+// Golos e assistências, no canto superior esquerdo do jogador.
+function simbolosAtaque(id, h) {
+  const x = h.get(id);
+  if (!x) return [];
+  const sim = [];
+  if (x.golos) {
+    sim.push(el("span", { class: "sim golo", title: `${x.golos} ${x.golos === 1 ? "golo" : "golos"}` }, "⚽", x.golos > 1 ? el("b", {}, `${x.golos}`) : null));
+  }
+  if (x.assistencias) {
+    const n = x.assistencias;
+    sim.push(el("span", { class: "sim assist", title: `${n} ${n === 1 ? "assistência" : "assistências"}` }, "A", n > 1 ? el("b", {}, `${n}`) : null));
+  }
+  return sim;
+}
+
 function linhaBanco(j, h) {
   const x = h.get(j.id_jogador);
   return el(
@@ -246,21 +265,28 @@ function linhaBanco(j, h) {
       j.numero ?? "–"
     ),
     el("span", { class: "nome-onze" }, nomeMostrado(j)),
-    el("span", { class: "simbolos-banco" }, ...simbolosJogador(j.id_jogador, h, true))
+    el("span", { class: "simbolos-banco" }, ...simbolosAtaque(j.id_jogador, h), ...simbolosJogador(j.id_jogador, h, true))
   );
 }
 
 // O campo mostra sempre o onze inicial; as substituições e expulsões aparecem como símbolos.
 function desenharOnze() {
-  const painel = emCampoEl.closest(".painel");
-  painel.hidden = jogo.modo !== "detalhado";
-  if (painel.hidden) return;
+  const painel = $("painel-onze");
+  const semOnze = jogo.modo !== "detalhado";
+  painel.hidden = semOnze;
+  $("grelha-jogo").classList.toggle("sem-onze", semOnze);
+  document.querySelector('.aba-jogo[data-aba="onze"]').hidden = semOnze;
+  if (semOnze) return;
   const h = historias();
   const titulares = eventos.filter((ev) => ev.tipo === "titular" && ev.equipa === "nossa").sort((a, b) => a.id_evento - b.id_evento);
   const lugares = lugaresTitulares(titulares, jogadores);
   $("titulo-onze").textContent = `Onze inicial (${lugares.length})`;
   emCampoEl.replaceChildren(
-    campoOnze(lugares, { equipa, simbolos: (l) => simbolosJogador(l.jogador.id_jogador, h) })
+    campoOnze(lugares, {
+      equipa,
+      simbolos: (l) => simbolosJogador(l.jogador.id_jogador, h),
+      simbolosEsq: (l) => simbolosAtaque(l.jogador.id_jogador, h),
+    })
   );
 
   // Suplentes: os convocados para o banco e quem entrou (primeiro quem entrou).
@@ -282,14 +308,17 @@ function desenharOnze() {
 
 // ---------- Marcador ----------
 
+// Cada lado do marcador: emblema e nome junto ao resultado, marcadores por fora.
 function ladoPlacar(nome, cor1, cor2, marcadores, alinhamento) {
-  return el(
-    "div",
-    { class: `lado-placar ${alinhamento}` },
-    el("span", { class: "emblema grande", "--cor1": cor1, "--cor2": cor2, "aria-hidden": "true" }),
-    el("span", { class: "nome-placar" }, nome),
-    el("ul", { class: "marcadores" }, ...marcadores.map((t) => el("li", {}, t)))
-  );
+  return [
+    el("ul", { class: `marcadores ${alinhamento}` }, ...marcadores.map((t) => el("li", {}, t))),
+    el(
+      "div",
+      { class: `lado-placar ${alinhamento}` },
+      el("span", { class: "emblema grande", "--cor1": cor1, "--cor2": cor2, "aria-hidden": "true" }),
+      el("span", { class: "nome-placar" }, nome)
+    ),
+  ];
 }
 
 // "Nome 23', 67'" para cada jogador que marcou pela equipa.
@@ -320,8 +349,14 @@ function desenharPlacar() {
   const [esq, dir] = jogo.local === "fora" ? [adv, nos] : [nos, adv];
   cabecalho.style.setProperty("--cor-esq", esq.cor1);
   cabecalho.style.setProperty("--cor-dir", dir.cor1);
+  cabecalho.style.setProperty("--texto-esq", corTexto(esq.cor1));
+  cabecalho.style.setProperty("--texto-dir", corTexto(dir.cor1));
+  cabecalho.classList.toggle("terminado", !ao_vivo());
+  const [marcEsq, ladoEsq] = ladoPlacar(esq.nome, esq.cor1, esq.cor2, listaMarcadores(esq.lado), "esq");
+  const [marcDir, ladoDir] = ladoPlacar(dir.nome, dir.cor1, dir.cor2, listaMarcadores(dir.lado), "dir");
   placar.replaceChildren(
-    ladoPlacar(esq.nome, esq.cor1, esq.cor2, listaMarcadores(esq.lado), "esq"),
+    marcEsq,
+    ladoEsq,
     el(
       "div",
       { class: "resultado-placar" },
@@ -330,11 +365,12 @@ function desenharPlacar() {
       el("span", { class: "golos-placar" }, `${dir.golos}`),
       jogo.penaltis_nossos != null ? el("span", { class: "gp" }, `g.p. ${esq.pen}–${dir.pen}`) : null
     ),
-    ladoPlacar(dir.nome, dir.cor1, dir.cor2, listaMarcadores(dir.lado), "dir")
+    ladoDir,
+    marcDir
   );
   const d = formatarData(jogo.data);
   const LOCAIS = { casa: "Casa", fora: "Fora", neutro: "Campo neutro" };
-  $("meta-jogo").textContent = `${jogo.competicao} · ${d.dia} ${d.mes} ${d.ano} · ${LOCAIS[jogo.local]}`;
+  $("meta-jogo").textContent = `${jogo.competicao} · ${d.dia} ${d.mes} ${d.ano} · ${LOCAIS[jogo.local]}${ao_vivo() ? "" : " · Terminado"}`;
 }
 
 // ---------- Estatísticas ----------
@@ -425,10 +461,12 @@ function textoEvento(ev) {
 
 function desenharCronologia() {
   let lista = eventos.filter((ev) => ev.tipo !== "titular" && ev.tipo !== "suplente");
+  // Depois do jogo, a cronologia mostra só o essencial: golos, penáltis e cartões.
+  if (!ao_vivo()) lista = lista.filter((ev) => ["golo", "autogolo", "penalti", "amarelo", "encarnado"].includes(ev.tipo));
   // Ao vivo, o evento mais recente aparece em cima.
   if (ao_vivo()) lista = [...lista].reverse();
   estadoCronologia.hidden = lista.length > 0;
-  estadoCronologia.textContent = ao_vivo() ? "Ainda não há eventos. Usa os botões acima para registar." : "Sem eventos registados.";
+  estadoCronologia.textContent = ao_vivo() ? "Ainda não há eventos. Usa os botões acima para registar." : "Sem golos, penáltis nem cartões.";
   cronologia.style.setProperty("--cor-nossa", equipa.cor_principal);
   cronologia.style.setProperty("--cor-adv", jogo.cor_principal_adversario);
   cronologia.replaceChildren(
@@ -662,6 +700,18 @@ $("form-fim").addEventListener("submit", async (e) => {
   recarregar();
 });
 
+// ---------- Separadores (só no telemóvel) ----------
+
+function mostrarAba(aba) {
+  for (const b of document.querySelectorAll(".aba-jogo")) {
+    const ativa = b.dataset.aba === aba;
+    b.classList.toggle("ativa", ativa);
+    b.setAttribute("aria-selected", ativa);
+  }
+  $("grelha-jogo").dataset.aba = aba;
+}
+for (const b of document.querySelectorAll(".aba-jogo")) b.addEventListener("click", () => mostrarAba(b.dataset.aba));
+
 // ---------- Ecrã ----------
 
 $("btn-apagar-jogo").addEventListener("click", async () => {
@@ -698,6 +748,7 @@ export function mostrarJogo(game_id) {
   jogadores = new Map(listarJogadores(jogo.team_id).map((j) => [j.id_jogador, j]));
   eventos = listarEventos(game_id);
   $("voltar-jogo").href = `#/equipa/${jogo.team_id}`;
+  mostrarAba("cronologia");
   document.title = `${equipa.nome_equipa} – ${jogo.nome_adversario} · FutTrack`;
   desenharTudo();
   temporizador = setInterval(() => {
