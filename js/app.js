@@ -7,7 +7,7 @@ const vistaEquipas = document.getElementById("vista-equipas");
 const vistaEquipa = document.getElementById("vista-equipa");
 
 async function navegar() {
-  const m = location.hash.match(/^#\/equipa\/(\d+)(?:\/(plantel))?$/);
+  const m = location.hash.match(/^#\/equipa\/(\d+)(?:\/(plantel|tatica))?$/);
   if (m) {
     vistaEquipas.hidden = true;
     vistaEquipa.hidden = false;

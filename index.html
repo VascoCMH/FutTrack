@@ -45,6 +45,7 @@
       <nav class="separadores" aria-label="Secções da equipa">
         <a id="sep-jogos" class="separador">Jogos</a>
         <a id="sep-plantel" class="separador">Plantel</a>
+        <a id="sep-tatica" class="separador">Tactics board</a>
       </nav>
     </header>
 
@@ -78,6 +79,29 @@
         <p id="estado-plantel" class="estado pequeno" hidden></p>
         <ul id="lista-plantel" class="lista-plantel"></ul>
       </section>
+    </main>
+
+    <main id="secao-tatica" class="conteudo-tatica" hidden>
+      <div class="barra-tatica">
+        <label class="controlo">
+          <span>A nossa formação</span>
+          <select id="tatica-formacao"></select>
+        </label>
+        <label class="controlo">
+          <span>Formação adversário</span>
+          <select id="tatica-formacao-adv"></select>
+        </label>
+        <label class="controlo cor-mini">
+          <span>Cores adversário</span>
+          <span class="duas-cores">
+            <input id="tatica-cor-adv1" type="color" value="#e8590c" aria-label="Cor principal do adversário">
+            <input id="tatica-cor-adv2" type="color" value="#111111" aria-label="Cor secundária do adversário">
+          </span>
+        </label>
+        <button id="tatica-repor" type="button" class="btn secundario">Repor posições</button>
+      </div>
+      <div id="quadro" class="quadro" aria-label="Quadro tático"></div>
+      <p class="dica-tatica">Arrasta os ímanes e a bola. Faz duplo clique num íman sem jogador para lhe dar um nome.</p>
     </main>
 
     <button id="btn-novo-jogo" class="fab" type="button" aria-label="Registar jogo" title="Registar jogo">

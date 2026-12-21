@@ -1,0 +1,404 @@
+// Separador "Tactics board": campo com ímanes que se arrastam.
+// Cada equipa tem sempre pelo menos 18 ímanes. Os nossos usam os jogadores do plantel;
+// se o plantel tiver menos de 18, os restantes ímanes ficam sem nome.
+import { listarJogadores, obterQuadro, guardarQuadro } from "./db.js";
+import { el, corTexto } from "./util.js";
+
+const IMANES_POR_EQUIPA = 18;
+
+// Coordenadas do campo: x de 0 (a nossa baliza) a 100 (baliza adversária),
+// y de 0 a 100 (de um lado ao outro). Os bancos ficam fora do campo.
+const X_MIN = -14, X_MAX = 114, Y_MIN = -8, Y_MAX = 106;
+const M_X = 1.05, M_Y = 0.68; // metros por unidade (campo de 105 × 68 m)
+
+// Formações da nossa equipa (a atacar para a direita): [posição, x, y].
+const FORMACOES = {
+  "4-3-3": [["GR", 5, 50], ["DE", 18, 14], ["DC", 16, 38], ["DC", 16, 62], ["DD", 18, 86],
+            ["MC", 30, 30], ["MDC", 27, 50], ["MC", 30, 70], ["MOE", 42, 16], ["PL", 45, 50], ["MOD", 42, 84]],
+  "4-4-2": [["GR", 5, 50], ["DE", 18, 14], ["DC", 16, 38], ["DC", 16, 62], ["DD", 18, 86],
+            ["ME", 31, 14], ["MC", 29, 38], ["MC", 29, 62], ["MD", 31, 86], ["PL", 44, 38], ["PL", 44, 62]],
+  "4-2-3-1": [["GR", 5, 50], ["DE", 18, 14], ["DC", 16, 38], ["DC", 16, 62], ["DD", 18, 86],
+              ["MDC", 26, 38], ["MDC", 26, 62], ["MOE", 37, 16], ["MOC", 36, 50], ["MOD", 37, 84], ["PL", 45, 50]],
+  "3-5-2": [["GR", 5, 50], ["DC", 16, 28], ["DC", 15, 50], ["DC", 16, 72], ["ALE", 28, 10],
+            ["MC", 30, 36], ["MDC", 25, 50], ["MC", 30, 64], ["ALD", 28, 90], ["PL", 44, 38], ["PL", 44, 62]],
+  "5-3-2": [["GR", 5, 50], ["ALE", 20, 10], ["DC", 16, 30], ["DC", 15, 50], ["DC", 16, 70], ["ALD", 20, 90],
+            ["MC", 29, 30], ["MC", 28, 50], ["MC", 29, 70], ["PL", 44, 38], ["PL", 44, 62]],
+};
+
+const quadro = document.getElementById("quadro");
+const selFormacao = document.getElementById("tatica-formacao");
+const selFormacaoAdv = document.getElementById("tatica-formacao-adv");
+const corAdv1 = document.getElementById("tatica-cor-adv1");
+const corAdv2 = document.getElementById("tatica-cor-adv2");
+
+for (const sel of [selFormacao, selFormacaoAdv]) {
+  sel.replaceChildren(...Object.keys(FORMACOES).map((f) => el("option", { value: f }, f)));
+}
+
+let equipa = null;
+let jogadores = [];
+let estado = null;
+let imanes = []; // { id, lado: "nos" | "adv", jogador? }
+
+const vertical = window.matchMedia("(max-width: 700px) and (orientation: portrait)");
+
+// ---------- Coordenadas ----------
+
+function paraEcra(x, y) {
+  if (vertical.matches) {
+    return {
+      left: ((y - Y_MIN) / (Y_MAX - Y_MIN)) * 100,
+      top: ((X_MAX - x) / (X_MAX - X_MIN)) * 100,
+    };
+  }
+  return {
+    left: ((x - X_MIN) / (X_MAX - X_MIN)) * 100,
+    top: ((y - Y_MIN) / (Y_MAX - Y_MIN)) * 100,
+  };
+}
+
+function doEcra(clientX, clientY) {
+  const r = quadro.getBoundingClientRect();
+  const fx = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+  const fy = Math.min(1, Math.max(0, (clientY - r.top) / r.height));
+  if (vertical.matches) {
+    return { x: X_MAX - fy * (X_MAX - X_MIN), y: Y_MIN + fx * (Y_MAX - Y_MIN) };
+  }
+  return { x: X_MIN + fx * (X_MAX - X_MIN), y: Y_MIN + fy * (Y_MAX - Y_MIN) };
+}
+
+// ---------- Posições iniciais ----------
+
+function nivelEm(jogador, posicao) {
+  return jogador.posicoes.find((p) => p.posicao === posicao)?.nivel || 0;
+}
+
+function posicoesBanco(n, x) {
+  const passo = Math.min(13, 92 / Math.max(1, n));
+  const inicio = 50 - ((n - 1) * passo) / 2;
+  return Array.from({ length: n }, (_, i) => ({ x, y: inicio + i * passo }));
+}
+
+// Coloca a nossa equipa na formação: escolhe para cada lugar o jogador com melhor nível.
+function formarNos(formacao) {
+  const lugares = FORMACOES[formacao];
+  const livres = imanes.filter((i) => i.lado === "nos" && i.jogador);
+  const semNome = imanes.filter((i) => i.lado === "nos" && !i.jogador);
+  const escolhidos = new Array(lugares.length).fill(null);
+
+  // 1.ª volta: só jogadores que sabem jogar naquela posição.
+  lugares.forEach(([pos], k) => {
+    let melhor = null, nivelMelhor = 0;
+    for (const im of livres) {
+      const n = nivelEm(im.jogador, pos);
+      if (n > nivelMelhor) [melhor, nivelMelhor] = [im, n];
+    }
+    if (melhor) {
+      escolhidos[k] = melhor;
+      livres.splice(livres.indexOf(melhor), 1);
+    }
+  });
+  // 2.ª volta: lugares vazios com os jogadores que sobram (menos o guarda-redes) e depois ímanes sem nome.
+  lugares.forEach(([pos], k) => {
+    if (escolhidos[k]) return;
+    // Guarda-redes de raiz não vão para o campo noutra posição: ficam no banco se houver ímanes sem nome.
+    let candidato = pos === "GR" ? livres[0] : livres.find((im) => nivelEm(im.jogador, "GR") < 4);
+    if (!candidato && !semNome.length) candidato = livres[0];
+    if (candidato) livres.splice(livres.indexOf(candidato), 1);
+    escolhidos[k] = candidato || semNome.shift();
+  });
+
+  lugares.forEach(([, x, y], k) => (estado.pos[escolhidos[k].id] = { x, y }));
+  estado.gr = escolhidos[0].id;
+  const banco = [...livres, ...semNome];
+  posicoesBanco(banco.length, -7).forEach((p, i) => (estado.pos[banco[i].id] = p));
+}
+
+// O adversário fica espelhado, na outra metade, a atacar para a esquerda.
+function formarAdv(formacao) {
+  const lugares = FORMACOES[formacao];
+  const adv = imanes.filter((i) => i.lado === "adv");
+  lugares.forEach(([, x, y], k) => (estado.pos[adv[k].id] = { x: 100 - x, y: 100 - y }));
+  estado.grAdv = adv[0].id;
+  const banco = adv.slice(lugares.length);
+  posicoesBanco(banco.length, 107).forEach((p, i) => (estado.pos[banco[i].id] = p));
+}
+
+function estadoNovo() {
+  return {
+    formacao: "4-3-3",
+    formacaoAdv: "4-3-3",
+    corAdv1: "#e8590c",
+    corAdv2: "#111111",
+    pos: {},
+    nomes: {},
+    bola: { x: 50, y: 50 },
+    gr: null,
+    grAdv: null,
+  };
+}
+
+// ---------- Desenho ----------
+
+// Escolhe a cor do guarda-redes que mais se distingue da cor da equipa.
+function corGuardaRedes(corEquipa, opcoes) {
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [r, g, b] = rgb(corEquipa);
+  return opcoes
+    .map((c) => {
+      const [r2, g2, b2] = rgb(c);
+      return [c, (r - r2) ** 2 + (g - g2) ** 2 + (b - b2) ** 2];
+    })
+    .sort((a, b) => b[1] - a[1])[0][0];
+}
+
+function svgCampo() {
+  // Linhas de um campo de 105 × 68 m. Na vertical roda-se para a nossa baliza ficar em baixo.
+  const t = vertical.matches ? ' transform="matrix(0 -1 1 0 0 105)"' : "";
+  const vb = vertical.matches ? "0 0 68 105" : "0 0 105 68";
+  return `<svg viewBox="${vb}" preserveAspectRatio="none" aria-hidden="true">
+    <g${t} fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="0.35">
+      <rect x="0" y="0" width="105" height="68" rx="0.5"/>
+      <line x1="52.5" y1="0" x2="52.5" y2="68"/>
+      <circle cx="52.5" cy="34" r="9.15"/>
+      <circle cx="52.5" cy="34" r="0.4" fill="rgba(255,255,255,0.85)"/>
+      <rect x="0" y="13.84" width="16.5" height="40.32"/>
+      <rect x="88.5" y="13.84" width="16.5" height="40.32"/>
+      <rect x="0" y="24.84" width="5.5" height="18.32"/>
+      <rect x="99.5" y="24.84" width="5.5" height="18.32"/>
+      <circle cx="11" cy="34" r="0.4" fill="rgba(255,255,255,0.85)"/>
+      <circle cx="94" cy="34" r="0.4" fill="rgba(255,255,255,0.85)"/>
+      <path d="M16.5 26.69 A9.15 9.15 0 0 1 16.5 41.31"/>
+      <path d="M88.5 26.69 A9.15 9.15 0 0 0 88.5 41.31"/>
+      <path d="M0 1 A1 1 0 0 0 1 0 M104 0 A1 1 0 0 0 105 1 M105 67 A1 1 0 0 0 104 68 M1 68 A1 1 0 0 0 0 67"/>
+    </g>
+  </svg>`;
+}
+
+function aplicarPosicao(elemento, p) {
+  const { left, top } = paraEcra(p.x, p.y);
+  elemento.style.left = `${left}%`;
+  elemento.style.top = `${top}%`;
+}
+
+function nomeIman(im) {
+  if (im.jogador) return im.jogador.alcunha || im.jogador.nome_jogador;
+  return estado.nomes[im.id] || "";
+}
+
+function desenhar() {
+  quadro.classList.toggle("vertical", vertical.matches);
+  const r = (X_MAX - X_MIN) * M_X, a = (Y_MAX - Y_MIN) * M_Y;
+  quadro.style.aspectRatio = vertical.matches ? `${a} / ${r}` : `${r} / ${a}`;
+  quadro.style.setProperty("--ar", vertical.matches ? a / r : r / a);
+
+  const campo = el("div", { class: "relvado" });
+  campo.innerHTML = svgCampo();
+  const c0 = paraEcra(0, 0), c1 = paraEcra(100, 100);
+  Object.assign(campo.style, {
+    left: `${Math.min(c0.left, c1.left)}%`,
+    top: `${Math.min(c0.top, c1.top)}%`,
+    width: `${Math.abs(c1.left - c0.left)}%`,
+    height: `${Math.abs(c1.top - c0.top)}%`,
+  });
+
+  const grNos = corGuardaRedes(equipa.cor_principal, ["#39d353", "#1ea7e1", "#facc15", "#e879f9"]);
+  const grAdv = corGuardaRedes(estado.corAdv1, ["#1ea7e1", "#39d353", "#facc15", "#e879f9"]);
+  quadro.style.setProperty("--nos1", equipa.cor_principal);
+  quadro.style.setProperty("--nos2", equipa.cor_secundaria);
+  quadro.style.setProperty("--nos-texto", corTexto(equipa.cor_principal));
+  quadro.style.setProperty("--adv1", estado.corAdv1);
+  quadro.style.setProperty("--adv2", estado.corAdv2);
+
+  const elementos = imanes.map((im) => {
+    const gr = im.id === estado.gr || im.id === estado.grAdv;
+    const nome = nomeIman(im);
+    const e = el(
+      "div",
+      {
+        class: `iman ${im.lado}${gr ? " gr" : ""}`,
+        "data-id": im.id,
+        role: "button",
+        tabindex: "0",
+        "aria-label": `${im.lado === "nos" ? equipa.nome_equipa : "Adversário"}: ${nome || "íman sem nome"}`,
+      },
+      el("span", { class: "disco" }, im.jogador?.numero ?? ""),
+      nome ? el("span", { class: "rotulo-iman" }, nome) : null
+    );
+    if (gr) e.style.setProperty("--gr", im.lado === "nos" ? grNos : grAdv);
+    aplicarPosicao(e, estado.pos[im.id]);
+    return e;
+  });
+
+  const bola = el("div", { class: "iman bola-tatica", "data-id": "bola", role: "button", tabindex: "0", "aria-label": "Bola" },
+    el("span", { class: "disco" }));
+  aplicarPosicao(bola, estado.bola);
+
+  const bancos = [["nos", -7], ["adv", 107]].map(([lado, x]) => {
+    const e = el("div", { class: `banco ${lado}` }, el("span", {}, lado === "nos" ? "Banco" : "Banco adv."));
+    const p0 = paraEcra(x, 0);
+    if (vertical.matches) e.style.top = `${p0.top}%`;
+    else e.style.left = `${p0.left}%`;
+    return e;
+  });
+
+  quadro.replaceChildren(...bancos, campo, ...elementos, bola);
+}
+
+// ---------- Arrastar ----------
+
+let arrasto = null;
+let ultimoToque = { id: null, t: 0 };
+
+quadro.addEventListener("pointerdown", (e) => {
+  const alvo = e.target.closest(".iman");
+  if (!alvo || e.button > 0) return;
+  e.preventDefault();
+  alvo.setPointerCapture(e.pointerId);
+  alvo.classList.add("a-mover");
+  arrasto = { alvo, id: alvo.dataset.id, x0: e.clientX, y0: e.clientY, moveu: false };
+});
+
+quadro.addEventListener("pointermove", (e) => {
+  if (!arrasto) return;
+  if (Math.hypot(e.clientX - arrasto.x0, e.clientY - arrasto.y0) > 3) arrasto.moveu = true;
+  if (!arrasto.moveu) return;
+  const p = doEcra(e.clientX, e.clientY);
+  if (arrasto.id === "bola") estado.bola = p;
+  else estado.pos[arrasto.id] = p;
+  aplicarPosicao(arrasto.alvo, p);
+});
+
+function largar() {
+  if (!arrasto) return;
+  const { alvo, id, moveu } = arrasto;
+  alvo.classList.remove("a-mover");
+  arrasto = null;
+  if (moveu) {
+    guardar();
+    return;
+  }
+  // Duplo toque (ou duplo clique) num íman sem jogador: dar-lhe um nome.
+  const agora = Date.now();
+  if (ultimoToque.id === id && agora - ultimoToque.t < 350) {
+    ultimoToque = { id: null, t: 0 };
+    renomear(id);
+  } else {
+    ultimoToque = { id, t: agora };
+  }
+}
+quadro.addEventListener("pointerup", largar);
+quadro.addEventListener("pointercancel", largar);
+
+// Teclado: setas movem o íman selecionado.
+quadro.addEventListener("keydown", (e) => {
+  const alvo = e.target.closest(".iman");
+  if (!alvo) return;
+  const passos = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  if (e.key === "Enter") return renomear(alvo.dataset.id);
+  if (!passos[e.key]) return;
+  e.preventDefault();
+  let [dx, dy] = passos[e.key];
+  if (vertical.matches) [dx, dy] = [-dy, dx];
+  const id = alvo.dataset.id;
+  const p = id === "bola" ? estado.bola : estado.pos[id];
+  const novo = {
+    x: Math.min(X_MAX, Math.max(X_MIN, p.x + dx * 2)),
+    y: Math.min(Y_MAX, Math.max(Y_MIN, p.y + dy * 2)),
+  };
+  if (id === "bola") estado.bola = novo;
+  else estado.pos[id] = novo;
+  aplicarPosicao(alvo, novo);
+  guardar();
+});
+
+function renomear(id) {
+  const im = imanes.find((i) => i.id === id);
+  if (!im || im.jogador) return; // os jogadores do plantel já têm nome
+  const nome = prompt("Nome para este íman:", estado.nomes[id] || "");
+  if (nome === null) return;
+  if (nome.trim()) estado.nomes[id] = nome.trim().slice(0, 24);
+  else delete estado.nomes[id];
+  guardar();
+  desenhar();
+  quadro.querySelector(`[data-id="${id}"]`)?.focus();
+}
+
+let temporizador = null;
+function guardar() {
+  clearTimeout(temporizador);
+  const team_id = equipa.team_id;
+  const copia = JSON.parse(JSON.stringify(estado));
+  temporizador = setTimeout(() => guardarQuadro(team_id, copia).catch(console.error), 300);
+}
+
+// ---------- Controlos ----------
+
+selFormacao.addEventListener("change", () => {
+  estado.formacao = selFormacao.value;
+  formarNos(estado.formacao);
+  guardar();
+  desenhar();
+});
+selFormacaoAdv.addEventListener("change", () => {
+  estado.formacaoAdv = selFormacaoAdv.value;
+  formarAdv(estado.formacaoAdv);
+  guardar();
+  desenhar();
+});
+for (const input of [corAdv1, corAdv2]) {
+  input.addEventListener("input", () => {
+    estado.corAdv1 = corAdv1.value;
+    estado.corAdv2 = corAdv2.value;
+    guardar();
+    desenhar();
+  });
+}
+document.getElementById("tatica-repor").addEventListener("click", () => {
+  estado.pos = {};
+  estado.bola = { x: 50, y: 50 };
+  formarNos(estado.formacao);
+  formarAdv(estado.formacaoAdv);
+  guardar();
+  desenhar();
+});
+vertical.addEventListener("change", () => {
+  if (equipa && !quadro.closest("[hidden]")) desenhar();
+});
+
+// ---------- Ecrã ----------
+
+export async function mostrarTatica(eq) {
+  equipa = eq;
+  jogadores = listarJogadores(equipa.team_id);
+
+  const nos = jogadores.map((j) => ({ id: `j${j.id_jogador}`, lado: "nos", jogador: j }));
+  for (let k = 0; nos.length < IMANES_POR_EQUIPA; k++) nos.push({ id: `n${k}`, lado: "nos" });
+  const adv = Array.from({ length: IMANES_POR_EQUIPA }, (_, k) => ({ id: `a${k}`, lado: "adv" }));
+  imanes = [...nos, ...adv];
+
+  estado = obterQuadro(equipa.team_id) || estadoNovo();
+  const ids = new Set(imanes.map((i) => i.id));
+  // Esquece ímanes que já não existem (ex.: jogador apagado).
+  for (const id of Object.keys(estado.pos)) if (!ids.has(id)) delete estado.pos[id];
+
+  if (!Object.keys(estado.pos).length) {
+    formarNos(estado.formacao);
+    formarAdv(estado.formacaoAdv);
+  } else {
+    // Ímanes novos (ex.: jogador acabado de criar) vão para o banco.
+    const novos = imanes.filter((i) => !estado.pos[i.id]);
+    for (const lado of ["nos", "adv"]) {
+      const doLado = novos.filter((i) => i.lado === lado);
+      const x = lado === "nos" ? -10.5 : 110.5;
+      posicoesBanco(doLado.length, x).forEach((p, k) => (estado.pos[doLado[k].id] = p));
+    }
+    if (!ids.has(estado.gr)) estado.gr = null;
+  }
+
+  selFormacao.value = estado.formacao;
+  selFormacaoAdv.value = estado.formacaoAdv;
+  corAdv1.value = estado.corAdv1;
+  corAdv2.value = estado.corAdv2;
+  desenhar();
+}

@@ -870,4 +870,177 @@ a.equipa:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px
   .id-ficha h2 { font-size: 20px; }
 }
 
+/* =====================================================================
+   Tactics board
+   ===================================================================== */
+
+.conteudo-tatica {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.barra-tatica {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+  margin-bottom: 14px;
+}
+.controlo { display: grid; gap: 6px; font-size: 12px; color: var(--texto-suave); }
+.controlo select {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--texto);
+  background: var(--superficie-2);
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+.duas-cores { display: flex; gap: 6px; }
+.duas-cores input {
+  width: 44px;
+  height: 38px;
+  padding: 3px;
+  background: var(--superficie-2);
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  cursor: pointer;
+}
+#tatica-repor { margin-left: auto; }
+
+.quadro {
+  --iman: 2.5cqw;
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  border-radius: 14px;
+  background: radial-gradient(120% 90% at 50% 0%, #17322a, #0b1714);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* o quadro inteiro cabe no ecrã sem ter de fazer scroll */
+.quadro:not(.vertical) { max-width: calc((100vh - 120px) * var(--ar, 1.9)); margin: 0 auto; }
+.quadro.vertical { --iman: 5.2cqw; max-width: 520px; margin: 0 auto; }
+
+.relvado {
+  position: absolute;
+  border-radius: 1.2cqw;
+  background: linear-gradient(to bottom, #16b84e 0 50%, #11a344 50% 100%);
+  box-shadow: 0 0 0 0.6cqw #0f8f3b, 0 1cqw 3cqw rgba(0, 0, 0, 0.45);
+}
+.quadro.vertical .relvado { background: linear-gradient(to right, #16b84e 0 50%, #11a344 50% 100%); }
+.relvado svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+
+.banco {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: calc(var(--iman) * 2.6);
+  transform: translateX(-50%);
+  border-radius: 1cqw;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+.banco span {
+  position: absolute;
+  left: 50%;
+  bottom: 0.6cqw;
+  transform: translateX(-50%);
+  font-size: calc(var(--iman) * 0.42);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.4);
+  white-space: nowrap;
+}
+.quadro.vertical .banco {
+  left: 0;
+  right: 0;
+  top: auto;
+  bottom: auto;
+  width: auto;
+  height: calc(var(--iman) * 2.6);
+  transform: translateY(-50%);
+}
+.quadro.vertical .banco span { bottom: auto; top: 0.4cqw; }
+
+/* ---------- Ímanes ---------- */
+
+.iman {
+  position: absolute;
+  width: var(--iman);
+  height: var(--iman);
+  transform: translate(-50%, -50%);
+  cursor: grab;
+  touch-action: none;
+  z-index: 2;
+}
+.iman:focus-visible { outline: none; }
+.iman:focus-visible .disco { box-shadow: 0 0 0 0.35cqw #fff, 0 0 0 0.6cqw var(--destaque); }
+.iman.a-mover { cursor: grabbing; z-index: 5; }
+.iman.a-mover .disco { transform: scale(1.18); box-shadow: 0 0.8cqw 1.6cqw rgba(0, 0, 0, 0.5); }
+
+.disco {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  font: 800 calc(var(--iman) * 0.4) / 1 system-ui, sans-serif;
+  box-shadow: 0 0.25cqw 0.5cqw rgba(0, 0, 0, 0.45), inset 0 -0.15cqw 0.3cqw rgba(0, 0, 0, 0.25);
+  transition: transform 0.1s;
+}
+.iman.nos .disco {
+  background: var(--nos1);
+  color: var(--nos-texto);
+  border: calc(var(--iman) * 0.12) solid var(--nos2);
+}
+.iman.adv .disco {
+  background: repeating-linear-gradient(90deg, var(--adv1) 0 18%, var(--adv2) 18% 30%);
+  border: calc(var(--iman) * 0.1) solid #111;
+  box-shadow: 0 0 0 calc(var(--iman) * 0.05) rgba(255, 255, 255, 0.85), 0 0.25cqw 0.5cqw rgba(0, 0, 0, 0.45);
+}
+.iman.gr .disco,
+.iman.adv.gr .disco {
+  background: var(--gr);
+  color: #0b0f0c;
+  border-color: #111;
+}
+
+.rotulo-iman {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + var(--iman) * 0.06);
+  transform: translateX(-50%);
+  font: 700 calc(var(--iman) * 0.56) / 1.1 Georgia, "Times New Roman", serif;
+  color: #fff;
+  white-space: nowrap;
+  text-shadow: 0 0 0.3cqw #000, 0 0.1cqw 0.2cqw #000;
+  pointer-events: none;
+}
+
+.bola-tatica { --b: calc(var(--iman) * 0.55); width: var(--b); height: var(--b); z-index: 4; }
+.bola-tatica .disco {
+  background:
+    radial-gradient(circle at 50% 50%, #111 0 22%, transparent 23%),
+    radial-gradient(circle at 15% 25%, #111 0 12%, transparent 13%),
+    radial-gradient(circle at 85% 25%, #111 0 12%, transparent 13%),
+    radial-gradient(circle at 30% 90%, #111 0 12%, transparent 13%),
+    radial-gradient(circle at 70% 90%, #111 0 12%, transparent 13%),
+    #fff;
+  border: 0.12cqw solid #111;
+}
+
+.dica-tatica { color: var(--texto-suave); font-size: 13px; text-align: center; margin: 12px 0 0; }
+
+@media (max-width: 700px) {
+  .barra-tatica { display: grid; grid-template-columns: 1fr 1fr; }
+  #tatica-repor { margin-left: 0; grid-column: 1 / -1; }
+  .conteudo-tatica { padding: 12px; }
+}
+
 [hidden] { display: none !important; }

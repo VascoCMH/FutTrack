@@ -10,6 +10,7 @@ import {
 } from "./db.js";
 import { el, elementoLogo, corTexto, formatarData, hojeISO, UrlsImagens } from "./util.js";
 import { mostrarPlantel } from "./vista-plantel.js";
+import { mostrarTatica } from "./vista-tatica.js";
 
 const urls = new UrlsImagens();
 let equipaAtual = null;
@@ -158,10 +159,12 @@ const secaoJogos = document.getElementById("secao-jogos");
 const secaoPlantel = document.getElementById("secao-plantel");
 const sepJogos = document.getElementById("sep-jogos");
 const sepPlantel = document.getElementById("sep-plantel");
+const sepTatica = document.getElementById("sep-tatica");
+const secaoTatica = document.getElementById("secao-tatica");
 const btnNovoJogo = document.getElementById("btn-novo-jogo");
 const btnNovoJogador = document.getElementById("btn-novo-jogador");
 
-// separador: "jogos" ou "plantel"
+// separador: "jogos", "plantel" ou "tatica"
 export async function mostrarEquipa(team_id, separador = "jogos") {
   const equipa = obterEquipa(team_id);
   if (!equipa) {
@@ -183,17 +186,22 @@ export async function mostrarEquipa(team_id, separador = "jogos") {
 
   sepJogos.href = `#/equipa/${equipa.team_id}`;
   sepPlantel.href = `#/equipa/${equipa.team_id}/plantel`;
-  const emPlantel = separador === "plantel";
-  sepJogos.classList.toggle("ativo", !emPlantel);
-  sepPlantel.classList.toggle("ativo", emPlantel);
-  sepJogos.toggleAttribute("aria-current", !emPlantel);
-  sepPlantel.toggleAttribute("aria-current", emPlantel);
-  secaoJogos.hidden = emPlantel;
-  secaoPlantel.hidden = !emPlantel;
-  btnNovoJogo.hidden = emPlantel;
-  btnNovoJogador.hidden = !emPlantel;
+  sepTatica.href = `#/equipa/${equipa.team_id}/tatica`;
+  const secoes = {
+    jogos: [sepJogos, secaoJogos, btnNovoJogo],
+    plantel: [sepPlantel, secaoPlantel, btnNovoJogador],
+    tatica: [sepTatica, secaoTatica, null],
+  };
+  for (const [nome, [sep, secao, fab]] of Object.entries(secoes)) {
+    const ativo = nome === separador;
+    sep.classList.toggle("ativo", ativo);
+    sep.toggleAttribute("aria-current", ativo);
+    secao.hidden = !ativo;
+    if (fab) fab.hidden = !ativo;
+  }
 
-  if (emPlantel) await mostrarPlantel(equipa);
+  if (separador === "plantel") await mostrarPlantel(equipa);
+  else if (separador === "tatica") await mostrarTatica(equipa);
   else desenharJogos();
 }
 

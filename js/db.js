@@ -67,6 +67,12 @@ CREATE TABLE IF NOT EXISTS jogador_posicoes (
   nivel       INTEGER NOT NULL CHECK (nivel BETWEEN 1 AND 4),
   PRIMARY KEY (id_jogador, posicao)
 );
+
+-- Estado do quadro tático de cada equipa (posições dos ímanes em JSON).
+CREATE TABLE IF NOT EXISTS quadros_taticos (
+  team_id  INTEGER PRIMARY KEY REFERENCES equipas(team_id) ON DELETE CASCADE,
+  estado   TEXT    NOT NULL
+);
 `;
 
 let SQL = null;
@@ -282,6 +288,27 @@ export async function criarJogador({ team_id, nome_jogador, numero, alcunha, fot
     db.run("ROLLBACK");
     throw e;
   }
+}
+
+// ---------- Quadro tático ----------
+
+export function obterQuadro(team_id) {
+  const linha = consultar("SELECT estado FROM quadros_taticos WHERE team_id = ?", [team_id])[0];
+  if (!linha) return null;
+  try {
+    return JSON.parse(linha.estado);
+  } catch {
+    return null;
+  }
+}
+
+export async function guardarQuadro(team_id, estado) {
+  db.run(
+    `INSERT INTO quadros_taticos (team_id, estado) VALUES (?, ?)
+     ON CONFLICT (team_id) DO UPDATE SET estado = excluded.estado`,
+    [team_id, JSON.stringify(estado)]
+  );
+  await guardar();
 }
 
 // ---------- Imagens ----------
