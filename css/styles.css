@@ -15,6 +15,8 @@
 * { box-sizing: border-box; }
 
 html, body { margin: 0; }
+/* Reserva sempre o espaço da barra de scroll: o cabeçalho não muda de sítio entre páginas com e sem scroll. */
+html { scrollbar-gutter: stable; }
 
 body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -250,13 +252,16 @@ a.equipa:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px
   --cor1: #1e7a3c;
   --cor2: #ffffff;
   --texto-cab: #ffffff;
-  position: relative;
   color: var(--texto-cab);
   background:
     linear-gradient(100deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.35) 100%),
     var(--cor1);
   border-bottom: 5px solid var(--cor2);
   padding: calc(6px + env(safe-area-inset-top)) 20px 0;
+  /* Fica sempre visível no topo, mesmo ao fazer scroll. */
+  position: sticky;
+  top: 0;
+  z-index: 30;
   display: grid;
   grid-template-columns: auto auto 1fr;
   align-items: center;
@@ -665,7 +670,7 @@ a.equipa:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px
 
 /* Plantel no computador: lista à esquerda, destaques à direita. */
 .conteudo-plantel { max-width: 1240px; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
-.destaques-plantel { position: sticky; top: 16px; }
+.destaques-plantel { position: sticky; top: 84px; }
 .lista-destaques { display: grid; gap: 12px; }
 .destaque {
   background: var(--superficie);
