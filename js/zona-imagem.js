@@ -37,6 +37,7 @@ function redimensionar(ficheiro, modo) {
 // Liga a zona de imagem de um formulário. Devolve { obter(), limpar() }.
 export function ligarZonaImagem({ zona, input, preview, texto, btnRemover, dialogo, modo = "conter", aoMudar = () => {} }) {
   let blob = null;
+  let alterada = false; // o utilizador mudou ou removeu a imagem desde que o formulário abriu
 
   function limpar() {
     if (preview.getAttribute("src")) URL.revokeObjectURL(preview.src);
@@ -46,7 +47,21 @@ export function ligarZonaImagem({ zona, input, preview, texto, btnRemover, dialo
     texto.hidden = false;
     btnRemover.hidden = true;
     input.value = "";
+    alterada = true;
     aoMudar(null);
+  }
+
+  // Mostra uma imagem que já existia (ao editar), sem a contar como alteração.
+  function mostrar(existente) {
+    limpar();
+    alterada = false;
+    if (!existente) return;
+    blob = existente;
+    preview.src = URL.createObjectURL(existente);
+    preview.hidden = false;
+    texto.hidden = true;
+    btnRemover.hidden = false;
+    aoMudar(preview.src);
   }
 
   async function usar(ficheiro) {
@@ -58,6 +73,7 @@ export function ligarZonaImagem({ zona, input, preview, texto, btnRemover, dialo
       const novo = await redimensionar(ficheiro, modo);
       if (preview.getAttribute("src")) URL.revokeObjectURL(preview.src);
       blob = novo;
+      alterada = true;
       preview.src = URL.createObjectURL(novo);
       preview.hidden = false;
       texto.hidden = true;
@@ -102,7 +118,13 @@ export function ligarZonaImagem({ zona, input, preview, texto, btnRemover, dialo
     if (item) usar(item.getAsFile());
   });
 
-  return { obter: () => blob, limpar, url: () => (preview.hidden ? null : preview.src) };
+  return {
+    obter: () => blob,
+    limpar,
+    mostrar,
+    alterada: () => alterada,
+    url: () => (preview.hidden ? null : preview.src),
+  };
 }
 
 // Evita que o browser abra a imagem se for largada fora da zona.

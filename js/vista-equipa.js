@@ -200,6 +200,9 @@ export async function mostrarEquipa(team_id, separador = "jogos") {
     if (fab) fab.hidden = !ativo;
   }
 
+  // No Tactics board a página não faz scroll: o quadro ocupa o espaço que sobra.
+  document.body.classList.toggle("sem-scroll", separador === "tatica");
+
   if (separador === "plantel") await mostrarPlantel(equipa);
   else if (separador === "tatica") await mostrarTatica(equipa);
   else desenharJogos();
@@ -244,6 +247,7 @@ function desenharJogos() {
 
 export function sairEquipa() {
   equipaAtual = null;
+  document.body.classList.remove("sem-scroll");
 }
 
 // ---------- Formulário de novo jogo ----------

@@ -236,6 +236,9 @@ a.equipa:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px
 .btn.primario:disabled { opacity: 0.6; cursor: wait; }
 .btn.secundario { background: transparent; color: var(--texto); border-color: var(--linha); }
 .btn.secundario:hover { background: var(--superficie-2); }
+.btn.perigo { background: transparent; color: var(--perigo); border-color: rgba(255, 107, 107, 0.4); }
+.btn.perigo:hover { background: rgba(255, 107, 107, 0.12); }
+.acoes-ficha { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 
 
 
@@ -874,18 +877,93 @@ a.equipa:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px
    Tactics board
    ===================================================================== */
 
+/* Página sem scroll: o cabeçalho encolhe e o quadro ocupa o resto do ecrã. */
+body.sem-scroll { height: 100dvh; overflow: hidden; overscroll-behavior: none; padding-bottom: 0; }
+body.sem-scroll #vista-equipa { height: 100dvh; display: flex; flex-direction: column; }
+body.sem-scroll .cabecalho-equipa { flex: 0 0 auto; padding-top: calc(6px + env(safe-area-inset-top)); }
+body.sem-scroll .cabecalho-equipa > * { max-width: none; }
+body.sem-scroll .cabecalho-equipa { display: grid; grid-template-columns: auto auto 1fr; align-items: center; column-gap: 14px; }
+body.sem-scroll .identidade { padding: 4px 0 8px; gap: 10px; }
+body.sem-scroll .identidade h1 { font-size: 18px; }
+body.sem-scroll .cabecalho-sub { display: none; }
+body.sem-scroll .logo.grande { width: 36px; height: 36px; border-width: 2px; box-shadow: 0 0 0 2px var(--cor2); }
+body.sem-scroll .logo.grande.sem-imagem { font-size: 13px; }
+body.sem-scroll .separadores { justify-self: end; align-self: end; }
+body.sem-scroll .separador { padding: 8px 12px; font-size: 12px; }
+
 .conteudo-tatica {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 16px;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
 }
 
 .barra-tatica {
+  flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 16px;
-  margin-bottom: 14px;
+  align-items: center;
+  gap: 8px 12px;
+}
+.ferramentas {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--superficie-2);
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+}
+.ferramenta {
+  width: 38px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--texto-suave);
+  cursor: pointer;
+}
+.ferramenta svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ferramenta:hover { color: var(--texto); background: rgba(255, 255, 255, 0.06); }
+.ferramenta.ativa { background: var(--destaque); color: #06210f; }
+.ferramenta:focus-visible, .cor-desenho:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.cores-desenho { display: flex; gap: 6px; }
+.cor-desenho {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 0, 0, 0.4);
+  background: var(--c);
+  cursor: pointer;
+}
+.cor-desenho.ativa { box-shadow: 0 0 0 2px var(--fundo), 0 0 0 4px var(--c); }
+
+.btn.pequeno { padding: 8px 12px; font-size: 13px; }
+
+.opcoes-tatica { position: relative; margin-left: auto; }
+.opcoes-tatica summary { list-style: none; display: inline-block; }
+.opcoes-tatica summary::-webkit-details-marker { display: none; }
+.opcoes-tatica[open] summary { background: var(--superficie-2); }
+.painel-opcoes {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 20;
+  width: 250px;
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
 }
 .controlo { display: grid; gap: 6px; font-size: 12px; color: var(--texto-suave); }
 .controlo select {
@@ -908,13 +986,19 @@ a.equipa:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px
   border-radius: 10px;
   cursor: pointer;
 }
-#tatica-repor { margin-left: auto; }
+.dica-tatica { color: var(--texto-suave); font-size: 12px; margin: 0; }
+
+.area-quadro {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
 
 .quadro {
   --iman: 2.5cqw;
   container-type: inline-size;
   position: relative;
-  width: 100%;
   border-radius: 14px;
   background: radial-gradient(120% 90% at 50% 0%, #17322a, #0b1714);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
@@ -923,9 +1007,11 @@ a.equipa:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px
   user-select: none;
   -webkit-user-select: none;
 }
-/* o quadro inteiro cabe no ecrã sem ter de fazer scroll */
-.quadro:not(.vertical) { max-width: calc((100vh - 120px) * var(--ar, 1.9)); margin: 0 auto; }
-.quadro.vertical { --iman: 5.2cqw; max-width: 520px; margin: 0 auto; }
+.quadro.vertical { --iman: 5.2cqw; }
+.quadro:not([data-ferramenta="mover"]) .iman { pointer-events: none; }
+.quadro[data-ferramenta="seta"],
+.quadro[data-ferramenta="circulo"],
+.quadro[data-ferramenta="quadrado"] { cursor: crosshair; }
 
 .relvado {
   position: absolute;
@@ -935,6 +1021,23 @@ a.equipa:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px
 }
 .quadro.vertical .relvado { background: linear-gradient(to right, #16b84e 0 50%, #11a344 50% 100%); }
 .relvado svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+
+/* ---------- Desenhos ---------- */
+
+.camada-desenhos { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; overflow: visible; }
+.desenho {
+  --c: #fff;
+  stroke: var(--c);
+  stroke-width: 0.55;
+  stroke-linecap: round;
+  fill: none;
+  filter: drop-shadow(0 0.15px 0.3px rgba(0, 0, 0, 0.6));
+}
+.desenho.circulo, .desenho.quadrado { fill: color-mix(in srgb, var(--c) 16%, transparent); }
+.desenho.seta { stroke-width: 0.6; }
+.quadro[data-ferramenta="borracha"] .desenho { pointer-events: visiblePainted; cursor: pointer; }
+.quadro[data-ferramenta="borracha"] .desenho.seta { stroke-width: 1.4; }
+.quadro[data-ferramenta="borracha"] .desenho:hover { stroke-dasharray: 1 0.8; opacity: 0.7; }
 
 .banco {
   position: absolute;
@@ -1035,12 +1138,16 @@ a.equipa:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px
   border: 0.12cqw solid #111;
 }
 
-.dica-tatica { color: var(--texto-suave); font-size: 13px; text-align: center; margin: 12px 0 0; }
-
 @media (max-width: 700px) {
-  .barra-tatica { display: grid; grid-template-columns: 1fr 1fr; }
-  #tatica-repor { margin-left: 0; grid-column: 1 / -1; }
-  .conteudo-tatica { padding: 12px; }
+  body.sem-scroll .cabecalho-equipa { grid-template-columns: auto 1fr; padding-left: 12px; padding-right: 12px; }
+  body.sem-scroll .voltar span { display: none; }
+  body.sem-scroll .separadores { grid-column: 1 / -1; justify-self: start; }
+  body.sem-scroll .identidade h1 { font-size: 16px; }
+  .conteudo-tatica { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); gap: 8px; }
+  .barra-tatica { gap: 8px; }
+  .ferramenta { width: 34px; }
+  .cor-desenho { width: 22px; height: 22px; }
+  #tatica-limpar { padding: 8px 10px; }
 }
 
 [hidden] { display: none !important; }

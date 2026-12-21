@@ -58,7 +58,7 @@ Tabela `jogador_posicoes` (uma linha por posição em que o jogador pode jogar):
 
 Uma posição sem linha nesta tabela quer dizer que o jogador não joga lá.
 
-Tabela `quadros_taticos`: guarda, para cada equipa (`team_id`), o estado do Tactics board em JSON (formações, posições dos ímanes, nomes dados aos ímanes sem jogador, cores do adversário e posição da bola).
+Tabela `quadros_taticos`: guarda, para cada equipa (`team_id`), o estado do Tactics board em JSON (formações, posições dos ímanes, nomes dados aos ímanes sem jogador, cores do adversário, posição da bola e desenhos: setas, círculos e quadrados).
 
 O ficheiro SQLite e as imagens dos logotipos são guardados no IndexedDB do browser. Os logotipos são reduzidos para 256×256 px em PNG.
 

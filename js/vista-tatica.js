@@ -40,12 +40,14 @@ let jogadores = [];
 let estado = null;
 let imanes = []; // { id, lado: "nos" | "adv", jogador? }
 
-const vertical = window.matchMedia("(max-width: 700px) and (orientation: portrait)");
+const areaQuadro = document.getElementById("area-quadro");
+// O campo fica deitado ou de pé, conforme o que der um quadro maior no espaço disponível.
+let eVertical = false;
 
 // ---------- Coordenadas ----------
 
 function paraEcra(x, y) {
-  if (vertical.matches) {
+  if (eVertical) {
     return {
       left: ((y - Y_MIN) / (Y_MAX - Y_MIN)) * 100,
       top: ((X_MAX - x) / (X_MAX - X_MIN)) * 100,
@@ -61,7 +63,7 @@ function doEcra(clientX, clientY) {
   const r = quadro.getBoundingClientRect();
   const fx = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
   const fy = Math.min(1, Math.max(0, (clientY - r.top) / r.height));
-  if (vertical.matches) {
+  if (eVertical) {
     return { x: X_MAX - fy * (X_MAX - X_MIN), y: Y_MIN + fx * (Y_MAX - Y_MIN) };
   }
   return { x: X_MIN + fx * (X_MAX - X_MIN), y: Y_MIN + fy * (Y_MAX - Y_MIN) };
@@ -135,6 +137,7 @@ function estadoNovo() {
     bola: { x: 50, y: 50 },
     gr: null,
     grAdv: null,
+    desenhos: [],
   };
 }
 
@@ -154,8 +157,8 @@ function corGuardaRedes(corEquipa, opcoes) {
 
 function svgCampo() {
   // Linhas de um campo de 105 × 68 m. Na vertical roda-se para a nossa baliza ficar em baixo.
-  const t = vertical.matches ? ' transform="matrix(0 -1 1 0 0 105)"' : "";
-  const vb = vertical.matches ? "0 0 68 105" : "0 0 105 68";
+  const t = eVertical ? ' transform="matrix(0 -1 1 0 0 105)"' : "";
+  const vb = eVertical ? "0 0 68 105" : "0 0 105 68";
   return `<svg viewBox="${vb}" preserveAspectRatio="none" aria-hidden="true">
     <g${t} fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="0.35">
       <rect x="0" y="0" width="105" height="68" rx="0.5"/>
@@ -187,10 +190,7 @@ function nomeIman(im) {
 }
 
 function desenhar() {
-  quadro.classList.toggle("vertical", vertical.matches);
-  const r = (X_MAX - X_MIN) * M_X, a = (Y_MAX - Y_MIN) * M_Y;
-  quadro.style.aspectRatio = vertical.matches ? `${a} / ${r}` : `${r} / ${a}`;
-  quadro.style.setProperty("--ar", vertical.matches ? a / r : r / a);
+  quadro.classList.toggle("vertical", eVertical);
 
   const campo = el("div", { class: "relvado" });
   campo.innerHTML = svgCampo();
@@ -237,12 +237,124 @@ function desenhar() {
   const bancos = [["nos", -7], ["adv", 107]].map(([lado, x]) => {
     const e = el("div", { class: `banco ${lado}` }, el("span", {}, lado === "nos" ? "Banco" : "Banco adv."));
     const p0 = paraEcra(x, 0);
-    if (vertical.matches) e.style.top = `${p0.top}%`;
+    if (eVertical) e.style.top = `${p0.top}%`;
     else e.style.left = `${p0.left}%`;
     return e;
   });
 
-  quadro.replaceChildren(...bancos, campo, ...elementos, bola);
+  camadaDesenhos = document.createElementNS(SVG_NS, "svg");
+  camadaDesenhos.setAttribute("class", "camada-desenhos");
+  camadaDesenhos.setAttribute("viewBox", eVertical ? `0 0 ${ALTURA} ${LARGURA}` : `0 0 ${LARGURA} ${ALTURA}`);
+  camadaDesenhos.innerHTML = `<defs>${["#ffffff", "#facc15", "#ef4444", "#38bdf8"]
+    .map((c) => `<marker id="ponta-${c.slice(1)}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="${c}"/></marker>`)
+    .join("")}</defs>`;
+  for (const d of estado.desenhos) camadaDesenhos.append(formaSvg(d));
+
+  quadro.replaceChildren(...bancos, campo, camadaDesenhos, ...elementos, bola);
+  quadro.dataset.ferramenta = ferramenta;
+}
+
+// ---------- Desenhos (setas, círculos e quadrados) ----------
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+let camadaDesenhos = null;
+let ferramenta = "mover";
+let corDesenho = "#ffffff";
+
+// Coordenadas do campo → unidades do SVG (metros do quadro, já rodados se estiver de pé).
+function paraSvg(x, y) {
+  return eVertical
+    ? { sx: (y - Y_MIN) * M_Y, sy: (X_MAX - x) * M_X }
+    : { sx: (x - X_MIN) * M_X, sy: (y - Y_MIN) * M_Y };
+}
+
+function formaSvg(d) {
+  const a = paraSvg(d.x1, d.y1), b = paraSvg(d.x2, d.y2);
+  let e;
+  if (d.tipo === "seta") {
+    e = document.createElementNS(SVG_NS, "line");
+    e.setAttribute("x1", a.sx); e.setAttribute("y1", a.sy);
+    e.setAttribute("x2", b.sx); e.setAttribute("y2", b.sy);
+    e.setAttribute("marker-end", `url(#ponta-${d.cor.slice(1)})`);
+  } else if (d.tipo === "circulo") {
+    e = document.createElementNS(SVG_NS, "ellipse");
+    e.setAttribute("cx", (a.sx + b.sx) / 2); e.setAttribute("cy", (a.sy + b.sy) / 2);
+    e.setAttribute("rx", Math.abs(b.sx - a.sx) / 2); e.setAttribute("ry", Math.abs(b.sy - a.sy) / 2);
+  } else {
+    e = document.createElementNS(SVG_NS, "rect");
+    e.setAttribute("x", Math.min(a.sx, b.sx)); e.setAttribute("y", Math.min(a.sy, b.sy));
+    e.setAttribute("width", Math.abs(b.sx - a.sx)); e.setAttribute("height", Math.abs(b.sy - a.sy));
+    e.setAttribute("rx", 0.6);
+  }
+  e.setAttribute("class", `desenho ${d.tipo}`);
+  e.style.setProperty("--c", d.cor);
+  e.dataset.id = d.id;
+  return e;
+}
+
+function escolherFerramenta(nova) {
+  ferramenta = nova;
+  quadro.dataset.ferramenta = nova;
+  for (const b of document.querySelectorAll(".ferramenta")) {
+    const ativa = b.dataset.ferramenta === nova;
+    b.classList.toggle("ativa", ativa);
+    b.setAttribute("aria-checked", ativa);
+  }
+}
+for (const b of document.querySelectorAll(".ferramenta")) {
+  b.setAttribute("role", "radio");
+  b.addEventListener("click", () => escolherFerramenta(b.dataset.ferramenta));
+}
+for (const b of document.querySelectorAll(".cor-desenho")) {
+  b.setAttribute("role", "radio");
+  b.addEventListener("click", () => {
+    corDesenho = b.dataset.cor;
+    for (const o of document.querySelectorAll(".cor-desenho")) {
+      o.classList.toggle("ativa", o === b);
+      o.setAttribute("aria-checked", o === b);
+    }
+    if (ferramenta === "mover" || ferramenta === "borracha") escolherFerramenta("seta");
+  });
+}
+document.getElementById("tatica-limpar").addEventListener("click", () => {
+  if (!estado.desenhos.length) return;
+  estado.desenhos = [];
+  guardar();
+  desenhar();
+});
+
+let traco = null; // desenho a ser feito agora
+
+function comecarDesenho(e) {
+  const p = doEcra(e.clientX, e.clientY);
+  const d = { id: `d${Date.now()}${Math.random().toString(36).slice(2, 5)}`, tipo: ferramenta, cor: corDesenho,
+              x1: p.x, y1: p.y, x2: p.x, y2: p.y };
+  const forma = formaSvg(d);
+  camadaDesenhos.append(forma);
+  quadro.setPointerCapture(e.pointerId);
+  traco = { d, forma };
+}
+
+function continuarDesenho(e) {
+  const p = doEcra(e.clientX, e.clientY);
+  traco.d.x2 = p.x;
+  traco.d.y2 = p.y;
+  const nova = formaSvg(traco.d);
+  traco.forma.replaceWith(nova);
+  traco.forma = nova;
+}
+
+function acabarDesenho() {
+  const { d, forma } = traco;
+  traco = null;
+  const a = paraSvg(d.x1, d.y1), b = paraSvg(d.x2, d.y2);
+  // Ignora cliques sem arrastar (desenhos minúsculos).
+  if (Math.hypot(b.sx - a.sx, b.sy - a.sy) < 1.5) {
+    forma.remove();
+    return;
+  }
+  estado.desenhos.push(d);
+  guardar();
 }
 
 // ---------- Arrastar ----------
@@ -251,6 +363,21 @@ let arrasto = null;
 let ultimoToque = { id: null, t: 0 };
 
 quadro.addEventListener("pointerdown", (e) => {
+  if (e.button > 0) return;
+  if (ferramenta === "borracha") {
+    const forma = e.target.closest(".desenho");
+    if (forma) {
+      estado.desenhos = estado.desenhos.filter((d) => d.id !== forma.dataset.id);
+      forma.remove();
+      guardar();
+    }
+    return;
+  }
+  if (ferramenta !== "mover") {
+    e.preventDefault();
+    comecarDesenho(e);
+    return;
+  }
   const alvo = e.target.closest(".iman");
   if (!alvo || e.button > 0) return;
   e.preventDefault();
@@ -260,6 +387,7 @@ quadro.addEventListener("pointerdown", (e) => {
 });
 
 quadro.addEventListener("pointermove", (e) => {
+  if (traco) return continuarDesenho(e);
   if (!arrasto) return;
   if (Math.hypot(e.clientX - arrasto.x0, e.clientY - arrasto.y0) > 3) arrasto.moveu = true;
   if (!arrasto.moveu) return;
@@ -270,6 +398,7 @@ quadro.addEventListener("pointermove", (e) => {
 });
 
 function largar() {
+  if (traco) return acabarDesenho();
   if (!arrasto) return;
   const { alvo, id, moveu } = arrasto;
   alvo.classList.remove("a-mover");
@@ -299,7 +428,7 @@ quadro.addEventListener("keydown", (e) => {
   if (!passos[e.key]) return;
   e.preventDefault();
   let [dx, dy] = passos[e.key];
-  if (vertical.matches) [dx, dy] = [-dy, dx];
+  if (eVertical) [dx, dy] = [-dy, dx];
   const id = alvo.dataset.id;
   const p = id === "bola" ? estado.bola : estado.pos[id];
   const novo = {
@@ -362,9 +491,27 @@ document.getElementById("tatica-repor").addEventListener("click", () => {
   guardar();
   desenhar();
 });
-vertical.addEventListener("change", () => {
-  if (equipa && !quadro.closest("[hidden]")) desenhar();
-});
+// ---------- Tamanho: o quadro ocupa o espaço livre do ecrã, sem scroll ----------
+
+const LARGURA = (X_MAX - X_MIN) * M_X;
+const ALTURA = (Y_MAX - Y_MIN) * M_Y;
+
+function ajustarTamanho() {
+  if (!equipa || areaQuadro.closest("[hidden]")) return;
+  const w = areaQuadro.clientWidth, h = areaQuadro.clientHeight;
+  if (!w || !h) return;
+  const escalaDeitado = Math.min(w / LARGURA, h / ALTURA);
+  const escalaDePe = Math.min(w / ALTURA, h / LARGURA);
+  const vertical = escalaDePe > escalaDeitado * 1.15;
+  const escala = vertical ? escalaDePe : escalaDeitado;
+  quadro.style.width = `${Math.floor((vertical ? ALTURA : LARGURA) * escala)}px`;
+  quadro.style.height = `${Math.floor((vertical ? LARGURA : ALTURA) * escala)}px`;
+  if (vertical !== eVertical || !quadro.childElementCount) {
+    eVertical = vertical;
+    desenhar();
+  }
+}
+new ResizeObserver(ajustarTamanho).observe(areaQuadro);
 
 // ---------- Ecrã ----------
 
@@ -378,6 +525,7 @@ export async function mostrarTatica(eq) {
   imanes = [...nos, ...adv];
 
   estado = obterQuadro(equipa.team_id) || estadoNovo();
+  estado.desenhos ||= [];
   const ids = new Set(imanes.map((i) => i.id));
   // Esquece ímanes que já não existem (ex.: jogador apagado).
   for (const id of Object.keys(estado.pos)) if (!ids.has(id)) delete estado.pos[id];
@@ -401,4 +549,5 @@ export async function mostrarTatica(eq) {
   corAdv1.value = estado.corAdv1;
   corAdv2.value = estado.corAdv2;
   desenhar();
+  ajustarTamanho();
 }

@@ -290,6 +290,46 @@ export async function criarJogador({ team_id, nome_jogador, numero, alcunha, fot
   }
 }
 
+// Atualiza um jogador. Se fotoAlterada for true, troca (ou remove, se foto for null) a foto.
+export async function atualizarJogador({ id_jogador, nome_jogador, numero, alcunha, foto, fotoAlterada, posicoes }) {
+  const atual = obterJogador(id_jogador);
+  if (!atual) throw new Error("Jogador não existe");
+  let nome_foto = atual.nome_foto;
+  if (fotoAlterada) {
+    nome_foto = null;
+    if (foto) {
+      nome_foto = `foto_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.png`;
+      await guardarImagem(nome_foto, foto);
+    }
+  }
+  db.run("BEGIN");
+  try {
+    db.run(
+      `UPDATE jogadores SET nome_jogador = ?, numero = ?, nome_foto = ?, alcunha = ?
+        WHERE id_jogador = ?`,
+      [nome_jogador, numero ?? null, nome_foto, alcunha || null, id_jogador]
+    );
+    db.run("DELETE FROM jogador_posicoes WHERE id_jogador = ?", [id_jogador]);
+    for (const [posicao, nivel] of Object.entries(posicoes || {})) {
+      db.run("INSERT INTO jogador_posicoes (id_jogador, posicao, nivel) VALUES (?, ?, ?)", [id_jogador, posicao, nivel]);
+    }
+    db.run("COMMIT");
+  } catch (e) {
+    db.run("ROLLBACK");
+    throw e;
+  }
+  await guardar();
+  if (fotoAlterada && atual.nome_foto) await apagarImagem(atual.nome_foto);
+}
+
+export async function apagarJogador(id_jogador) {
+  const atual = obterJogador(id_jogador);
+  if (!atual) return;
+  db.run("DELETE FROM jogadores WHERE id_jogador = ?", [id_jogador]); // as posições apagam-se em cascata
+  await guardar();
+  if (atual.nome_foto) await apagarImagem(atual.nome_foto);
+}
+
 // ---------- Quadro tático ----------
 
 export function obterQuadro(team_id) {
@@ -315,6 +355,10 @@ export async function guardarQuadro(team_id, estado) {
 
 export async function guardarImagem(nome, blob) {
   await idbOperacao(STORE_IMAGENS, "readwrite", (s) => s.put(blob, nome));
+}
+
+export async function apagarImagem(nome) {
+  await idbOperacao(STORE_IMAGENS, "readwrite", (s) => s.delete(nome));
 }
 
 export async function obterImagem(nome) {
