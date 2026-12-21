@@ -55,11 +55,11 @@ Tabela `eventos` (o que aconteceu em cada jogo):
 | `posicao` | no `titular`, a posição onde começou; na `substituicao`, a posição que o jogador que entra ocupa |
 | `minuto`, `minuto_extra` | minuto do evento; 45+2 fica `minuto` 45 e `minuto_extra` 2. Vazio quando não se sabe |
 | `resultado` | só no `penalti`: `golo`, `falhado` ou `defendido` |
-| `pos_x`, `pos_y` | só no `titular`: sítio do campo onde o jogador foi posto (`pos_x` de 0, a nossa baliza, a 50, o meio-campo; `pos_y` de 0, a esquerda, a 100, a direita). A `posicao` é a que fica mais perto desse sítio |
+| `pos_x`, `pos_y` | só no `titular`: sítio do campo onde o jogador foi posto (`pos_x` de 0, a nossa baliza, a 50, o meio-campo; `pos_y` de 0, a esquerda, a 100, a direita). Vem de um dos lugares fixos da grelha de escolha do onze (`LUGARES_ONZE`); a `posicao` é a desse lugar |
 
 Os jogadores do adversário não estão no plantel, por isso os eventos do adversário não têm `participante1`; na falta e no penálti do adversário, `participante2` pode ser o nosso jogador que sofreu a falta ou cometeu o penálti. Um `penalti` com `resultado` = `golo` conta como golo. Os eventos `suplente` dizem quem foi convocado para o banco; só esses aparecem nas substituições. Um `autogolo` com `equipa` = `nossa` é um golo para o adversário. Um segundo amarelo regista também um `encarnado`.
 
-As alterações à estrutura de bases de dados já existentes estão em `MIGRACOES` (em `js/db.js`) e usam `PRAGMA user_version`. Na versão 1, os golos e expulsões dos jogos antigos foram convertidos em eventos sem jogador e sem minuto. Na versão 2, a tabela `eventos` foi refeita para aceitar `penalti` e `suplente` e ganhou a coluna `resultado`, e `games` ganhou `formacao`. Na versão 3, `eventos` ganhou `pos_x` e `pos_y`: o onze deixa de ter formações predefinidas e cada jogador é posto onde se quiser.
+As alterações à estrutura de bases de dados já existentes estão em `MIGRACOES` (em `js/db.js`) e usam `PRAGMA user_version`. Na versão 1, os golos e expulsões dos jogos antigos foram convertidos em eventos sem jogador e sem minuto. Na versão 2, a tabela `eventos` foi refeita para aceitar `penalti` e `suplente` e ganhou a coluna `resultado`, e `games` ganhou `formacao`. Na versão 3, `eventos` ganhou `pos_x` e `pos_y`: o onze deixa de ter formações predefinidas: escolhe-se um jogador e carrega-se num dos lugares da grelha (5 por linha, como no Football Manager), que ficam com a cor do nível do jogador nessa posição (cinzento se não a joga).
 
 As estatísticas dos jogadores (separador Plantel e ficha do jogador) são calculadas a partir dos eventos em `js/estatisticas.js`. Os minutos jogados só contam nos jogos in depth terminados e não incluem a compensação.
 
@@ -100,7 +100,7 @@ O ficheiro SQLite e as imagens dos logotipos são guardados no IndexedDB do brow
 - `js/eventos.js`: tipos de evento, ícones e minutos (45+2)
 - `js/estatisticas.js`: estatísticas de cada jogador (jogos, minutos, golos, assistências, faltas, cartões…)
 - `js/formacoes.js`: formações do Tactics board
-- `js/campo-onze.js`: campo com o onze (escolha livre dos titulares e onze inicial no ecrã do jogo, com símbolos de substituição e cartões)
+- `js/campo-onze.js`: campo com o onze (grelha de lugares para escolher os titulares e onze inicial no ecrã do jogo, com símbolos de substituição e cartões)
 - `js/vista-plantel.js`: plantel, ficha do jogador e criação de jogadores
 - `js/vista-tatica.js`: Tactics board (ímanes que se arrastam)
 - `js/posicoes.js`: posições do campo e níveis

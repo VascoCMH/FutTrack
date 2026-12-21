@@ -8,28 +8,24 @@ function topo(x) {
   return 92 - (Math.min(x, 50) / 50) * 84;
 }
 
-// O contrário: percentagens no ecrã (left, top) para coordenadas do campo.
-export function doEcra(left, top) {
-  return {
-    x: Math.max(1, Math.min(47, ((92 - top) * 50) / 84)),
-    y: Math.max(3, Math.min(97, left)),
-  };
-}
+// Todos os lugares possíveis para escolher o onze (como no Football Manager): 5 colunas por linha.
+//   x, y: sítio guardado no evento "titular" (x de 0, a nossa baliza, a 50; y de 0 a 100, a largura)
+//   top: altura da linha no campo de escolha (em %)
+const LINHAS = [
+  { x: 49, top: 9, lugares: [[null], ["PL"], ["PL"], ["PL"], [null]] },
+  { x: 40, top: 25, lugares: [["MOE"], ["MOC"], ["MOC"], ["MOC"], ["MOD"]] },
+  { x: 31, top: 41, lugares: [["ME"], ["MC"], ["MC"], ["MC"], ["MD"]] },
+  { x: 22, top: 57, lugares: [["ALE"], ["MDC"], ["MDC"], ["MDC"], ["ALD"]] },
+  { x: 13, top: 73, lugares: [["DE"], ["DC"], ["DC"], ["DC"], ["DD"]] },
+  { x: 3, top: 89, lugares: [[null], [null], ["GR"], [null], [null]] },
+];
+const COLUNAS = [10, 30, 50, 70, 90];
 
-// Posição (GR, DC, MC…) mais perto de um sítio do campo, medida em metros (105 × 68 m).
-export function posicaoDoLugar(x, y) {
-  let melhor = "MC";
-  let dMelhor = Infinity;
-  for (const p of POSICOES) {
-    const c = lugarPorDefeito(p.id);
-    const d = ((x - c.x) * 1.05) ** 2 + ((y - c.y) * 0.68) ** 2;
-    if (d < dMelhor) {
-      dMelhor = d;
-      melhor = p.id;
-    }
-  }
-  return melhor;
-}
+export const LUGARES_ONZE = LINHAS.flatMap((linha) =>
+  linha.lugares
+    .map(([pos], k) => (pos ? { id: `${pos}-${COLUNAS[k]}`, pos, x: linha.x, y: COLUNAS[k], top: linha.top } : null))
+    .filter(Boolean)
+);
 
 export function nivelNaPosicao(jogador, pos) {
   return jogador?.posicoes?.find((p) => p.posicao === pos)?.nivel || 0;

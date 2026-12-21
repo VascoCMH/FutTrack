@@ -1593,7 +1593,8 @@ select.minuto-input, .detalhe-nossos select, .linha-titular select {
   box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
   container-type: inline-size;
 }
-.campo-onze > [class^="co-"] { position: absolute; border: 2px solid rgba(255, 255, 255, 0.55); }
+.campo-onze > [class^="co-"],
+.campo-grelha > [class^="co-"] { position: absolute; border: 2px solid rgba(255, 255, 255, 0.55); }
 .co-meio { left: 0; right: 0; top: 0; height: 0; border-width: 2px 0 0 !important; }
 .co-circulo { left: 50%; top: 0; width: 34%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); }
 .co-area { left: 20%; right: 20%; bottom: 0; height: 24%; border-bottom: 0 !important; }
@@ -1692,21 +1693,6 @@ button.lugar:hover { background: rgba(255, 255, 255, 0.12); }
 .simbolos-banco { margin-left: auto; display: flex; align-items: center; gap: 4px; }
 .linha-onze.entrou .nome-onze { font-weight: 700; }
 
-/* Escolha livre do onze: arrastar jogadores */
-.lugar.arrastavel { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
-.lugar.a-arrastar { cursor: grabbing; z-index: 5; background: rgba(255, 255, 255, 0.15); }
-.lugar.a-sair { opacity: 0.4; }
-.camisola.fantasma {
-  position: fixed;
-  z-index: 20;
-  pointer-events: none;
-  transform: translate(-50%, -50%);
-  width: 34px;
-  height: 31px;
-  font-size: 13px;
-  border-bottom-width: 3px;
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5));
-}
 .contagem-onze { font-size: 13px; font-weight: 700; color: var(--texto-suave); }
 
 .em-campo { padding: 10px; }
@@ -1729,18 +1715,22 @@ button.lugar:hover { background: rgba(255, 255, 255, 0.12); }
 
 .barra-onze { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .botoes-onze { display: flex; gap: 6px; flex-wrap: wrap; }
-.campo-escolha { max-width: 400px; margin: 0 auto; }
-.dica-onze { margin: 10px 0; min-height: 34px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dialogo.onze-largo { width: min(880px, calc(100vw - 24px)); }
+.onze-grelha { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 16px; align-items: start; margin-bottom: 16px; }
+.campo-escolha { width: 100%; max-width: 520px; margin: 0 auto; }
+.campo-escolha .legenda-niveis { margin-top: 8px; }
+.dica-onze { margin: 0 0 10px; min-height: 34px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lista-escolha { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 560px; overflow: auto; }
 .lista-escolha .nota { grid-column: 1 / -1; }
-.lista-escolha { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-bottom: 16px; }
 .chip-jogador {
+  width: 100%;
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 6px;
-  padding: 7px 8px;
+  gap: 8px;
+  padding: 8px 10px;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--texto);
   text-align: left;
   background: var(--superficie-2);
@@ -1748,10 +1738,12 @@ button.lugar:hover { background: rgba(255, 255, 255, 0.12); }
   border-radius: 10px;
   cursor: pointer;
 }
+.chip-jogador.no-onze { opacity: 0.55; }
+.chip-jogador.escolhido { opacity: 1; border-color: var(--destaque); background: rgba(52, 196, 106, 0.22); box-shadow: 0 0 0 1px var(--destaque); }
 .chip-jogador:hover, .chip-jogador:focus-visible { border-color: var(--destaque); outline: none; }
 .num-chip { font-weight: 800; color: var(--texto-suave); text-align: right; font-variant-numeric: tabular-nums; }
 .nome-chip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
-.pos-chip { display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--texto-suave); }
+.pos-chip { font-size: 11px; font-weight: 800; color: #8fe3a9; padding: 1px 5px; border-radius: 4px; background: rgba(52, 196, 106, 0.15); }
 .pos-suplente { font-size: 12px; font-weight: 700; color: var(--texto-suave); }
 #passo-suplentes .titulo-titulares { align-items: center; margin-bottom: 8px; }
 
@@ -1763,5 +1755,94 @@ button.lugar:hover { background: rgba(255, 255, 255, 0.12); }
 /* Diálogo de evento: opções em texto (resultado do penálti) */
 .escolha-texto { justify-content: center; font-weight: 700; padding: 14px 8px; }
 .escolha-texto.resultado-golo { border-color: var(--destaque); background: rgba(52, 196, 106, 0.15); }
+
+/* ----- Escolha do onze: grelha de lugares (como no Football Manager) ----- */
+
+.campo-grelha {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1.22;
+  border-radius: 12px;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(180deg, rgba(255,255,255,0.035) 0 8.33%, transparent 8.33% 16.66%),
+    linear-gradient(180deg, #1f5a35, #18492b);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45);
+  container-type: inline-size;
+}
+.lugar-grelha {
+  position: absolute;
+  left: var(--l);
+  top: var(--t);
+  transform: translate(-50%, -50%);
+  width: 18.4%;
+  padding: 0;
+  font: inherit;
+  color: #fff;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.lugar-grelha .camisola {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 3px);
+  transform: translateX(-50%);
+  width: max(26px, 7.4cqw);
+  height: max(24px, 6.8cqw);
+  font-size: max(11px, 3cqw);
+  border-bottom-width: 3px;
+  padding-top: 3px;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
+}
+.caixa-lugar {
+  display: grid;
+  align-content: center;
+  justify-items: stretch;
+  min-height: max(34px, 9.5cqw);
+  border-radius: 8px;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  transition: border-color 0.12s, background 0.12s;
+}
+.mais-lugar { text-align: center; font-size: max(16px, 4.4cqw); font-weight: 500; line-height: 1; opacity: 0.85; }
+.lugar-grelha.ocupado .caixa-lugar { align-content: stretch; }
+.faixa-pos {
+  text-align: center;
+  font-size: max(9px, 2.5cqw);
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: #0b1f12;
+  padding: 1px 0;
+}
+.faixa-pos.nivel-0 { color: #fff; }
+.nome-lugar {
+  text-align: center;
+  font-size: max(10px, 2.7cqw);
+  font-weight: 700;
+  padding: 3px 3px;
+  background: rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lugar-grelha:hover .caixa-lugar, .lugar-grelha:focus-visible .caixa-lugar { border-color: rgba(255, 255, 255, 0.7); }
+.lugar-grelha:focus-visible { outline: none; }
+
+/* Com um jogador escolhido, cada lugar fica com a cor do nível dele nessa posição. */
+.lugar-grelha[data-nivel="4"] .caixa-lugar { border-color: #2ecc5f; background-color: rgba(46, 204, 95, 0.28); }
+.lugar-grelha[data-nivel="3"] .caixa-lugar { border-color: #a6d94f; background-color: rgba(166, 217, 79, 0.24); }
+.lugar-grelha[data-nivel="2"] .caixa-lugar { border-color: #f4c430; background-color: rgba(244, 196, 48, 0.22); }
+.lugar-grelha[data-nivel="1"] .caixa-lugar { border-color: #ef8a3c; background-color: rgba(239, 138, 60, 0.22); }
+.lugar-grelha[data-nivel="0"] .caixa-lugar { border-color: rgba(170, 175, 172, 0.55); background-color: rgba(60, 64, 62, 0.55); }
+.lugar-grelha[data-nivel="0"] .mais-lugar { opacity: 0.5; }
+.lugar-grelha.escolhido .caixa-lugar { box-shadow: 0 0 0 2px #fff, 0 0 14px rgba(255, 255, 255, 0.5); }
+
+@media (max-width: 700px) {
+  .onze-grelha { grid-template-columns: 1fr; }
+  .lista-escolha { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); max-height: none; }
+}
 
 [hidden] { display: none !important; }
