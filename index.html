@@ -74,7 +74,8 @@
           <span id="contagem-plantel" class="contagem"></span>
         </div>
         <div class="cabecalho-plantel" aria-hidden="true">
-          <span>Nº</span><span></span><span>Jogador</span><span>Posições</span>
+          <span>Nº</span><span></span><span>Jogador</span><span class="cab-posicoes">Posições</span>
+          <span class="estat-plantel"><span class="ep-jogos" title="Jogos como titular (como suplente)">J</span><span class="ep-num" title="Golos">G</span><span class="ep-num" title="Assistências">A</span><span class="ep-num" title="Cartões amarelos"><span class="cartao-mini amarelo"></span></span><span class="ep-num" title="Cartões vermelhos"><span class="cartao-mini encarnado"></span></span></span>
         </div>
         <p id="estado-plantel" class="estado pequeno" hidden></p>
         <ul id="lista-plantel" class="lista-plantel"></ul>
@@ -191,7 +192,7 @@
           </section>
           <section class="painel">
             <div class="painel-titulo"><h2 id="titulo-onze">Em campo</h2></div>
-            <ul id="em-campo" class="lista-onze"></ul>
+            <div id="em-campo" class="em-campo"></div>
             <div id="bloco-banco">
               <span class="rotulo">Banco</span>
               <ul id="banco" class="lista-onze suplentes"></ul>
@@ -316,8 +317,14 @@
         </div>
       </div>
 
-      <!-- Passo 2: dados do jogo -->
+      <!-- Passo 2: dados do jogo; no in depth seguem-se o onze titular e os suplentes -->
       <div id="corpo-form-jogo" hidden>
+        <ol id="passos-jogo" class="passos-jogo" hidden>
+          <li data-passo="dados">Jogo</li>
+          <li data-passo="onze">Onze titular</li>
+          <li data-passo="suplentes">Suplentes</li>
+        </ol>
+        <div id="passo-dados">
         <div class="linha-campos">
           <label class="campo">
             <span>Data</span>
@@ -394,12 +401,35 @@
             <span>Duração de cada parte (minutos)</span>
             <input id="jogo-duracao" type="number" min="5" max="60" value="45" inputmode="numeric">
           </label>
-          <div class="titulo-titulares">
-            <span class="rotulo">11 titular</span>
-            <span id="contagem-titulares" class="contagem"></span>
+        </div>
+        </div>
+
+        <!-- In depth: onze titular no campo -->
+        <div id="passo-onze" hidden>
+          <div class="barra-onze">
+            <label class="controlo">
+              <span>Formação</span>
+              <select id="onze-formacao"></select>
+            </label>
+            <div class="botoes-onze">
+              <button type="button" id="btn-onze-auto" class="btn secundario pequeno">Preencher automaticamente</button>
+              <button type="button" id="btn-onze-limpar" class="btn secundario pequeno">Limpar</button>
+            </div>
           </div>
-          <p id="sem-plantel-titulares" class="nota" hidden>O plantel está vazio. Podes começar o jogo na mesma; os eventos ficam sem jogador.</p>
-          <ul id="lista-titulares" class="lista-titulares"></ul>
+          <div id="campo-escolha" class="campo-escolha"></div>
+          <p id="dica-onze" class="nota dica-onze"></p>
+          <div id="lista-escolha" class="lista-escolha"></div>
+        </div>
+
+        <!-- In depth: suplentes -->
+        <div id="passo-suplentes" hidden>
+          <div class="titulo-titulares">
+            <span class="rotulo">Quem fica no banco?</span>
+            <button type="button" id="btn-suplentes-todos" class="btn secundario pequeno">Todos</button>
+          </div>
+          <p id="sem-suplentes" class="nota" hidden>Todos os jogadores do plantel estão no onze.</p>
+          <ul id="lista-suplentes" class="lista-titulares"></ul>
+          <p class="nota">Só os suplentes aparecem no banco para as substituições.</p>
         </div>
 
         <p id="erro-jogo" class="erro" hidden></p>

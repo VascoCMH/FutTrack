@@ -12,7 +12,9 @@ import {
 } from "./db.js";
 import { el, corTexto, formatarData } from "./util.js";
 import { nomeMostrado } from "./vista-plantel.js";
-import { TIPOS, iconeEvento, textoMinuto, lerMinuto, equipaDoGolo } from "./eventos.js";
+import { TIPOS, iconeEvento, textoMinuto, lerMinuto, equipaDoGolo, RESULTADOS_PENALTI } from "./eventos.js";
+import { campoOnze, lugaresEmCampo } from "./campo-onze.js";
+import { lugaresFormacao } from "./formacoes.js";
 
 let jogo = null;
 let equipa = null;
@@ -161,14 +163,24 @@ function onze() {
   const emCampo = new Map(); // id -> posição
   const expulsos = new Set();
   const amarelos = new Map(); // id -> nº de amarelos
+  const convocados = new Set(); // titulares, suplentes e quem entrou
+  let temSuplentes = false;
   const ordem = [...eventos].sort((a, b) => a.id_evento - b.id_evento);
   for (const ev of ordem) {
     if (ev.equipa !== "nossa") continue;
-    if (ev.tipo === "titular" && ev.participante1 != null) emCampo.set(ev.participante1, ev.posicao);
-    else if (ev.tipo === "substituicao") {
+    if (ev.tipo === "titular" && ev.participante1 != null) {
+      emCampo.set(ev.participante1, ev.posicao);
+      convocados.add(ev.participante1);
+    } else if (ev.tipo === "suplente" && ev.participante1 != null) {
+      convocados.add(ev.participante1);
+      temSuplentes = true;
+    } else if (ev.tipo === "substituicao") {
       const pos = emCampo.get(ev.participante1) ?? ev.posicao;
       if (ev.participante1 != null) emCampo.delete(ev.participante1);
-      if (ev.participante2 != null) emCampo.set(ev.participante2, pos);
+      if (ev.participante2 != null) {
+        emCampo.set(ev.participante2, pos);
+        convocados.add(ev.participante2);
+      }
     } else if (ev.tipo === "encarnado" && ev.participante1 != null) {
       emCampo.delete(ev.participante1);
       expulsos.add(ev.participante1);
@@ -176,17 +188,17 @@ function onze() {
       amarelos.set(ev.participante1, (amarelos.get(ev.participante1) || 0) + 1);
     }
   }
-  const banco = [...jogadores.values()].filter((j) => !emCampo.has(j.id_jogador) && !expulsos.has(j.id_jogador));
+  // O banco são os suplentes convocados (e quem já saiu). Jogos sem suplentes registados usam o plantel todo.
+  const banco = [...jogadores.values()].filter(
+    (j) => !emCampo.has(j.id_jogador) && !expulsos.has(j.id_jogador) && (!temSuplentes || convocados.has(j.id_jogador))
+  );
   return { emCampo, banco, expulsos, amarelos };
 }
 
-const ORDEM_POS = ["GR", "DD", "DC", "DE", "ALD", "MDC", "ALE", "MD", "MC", "ME", "MOD", "MOC", "MOE", "PL"];
-
-function linhaOnze(j, posicao, amarelos, expulso) {
+function linhaBanco(j, amarelos, expulso) {
   return el(
     "li",
     { class: `linha-onze${expulso ? " expulso" : ""}` },
-    el("span", { class: "pos-onze" }, posicao || "—"),
     el(
       "span",
       { class: "camisola", "--cor1": equipa.cor_principal, "--cor2": equipa.cor_secundaria, "--texto": corTexto(equipa.cor_principal) },
@@ -203,17 +215,18 @@ function desenharOnze() {
   painel.hidden = jogo.modo !== "detalhado";
   if (painel.hidden) return;
   const { emCampo, banco, expulsos, amarelos } = onze();
-  const lista = [...emCampo.entries()]
-    .map(([id, pos]) => ({ j: jogadores.get(id), pos }))
-    .filter((x) => x.j)
-    .sort((a, b) => ORDEM_POS.indexOf(a.pos) - ORDEM_POS.indexOf(b.pos));
-  $("titulo-onze").textContent = `${ao_vivo() ? "Em campo" : "Em campo no fim"} (${lista.length})`;
-  emCampoEl.replaceChildren(...lista.map(({ j, pos }) => linhaOnze(j, pos, amarelos.get(j.id_jogador), false)));
-  if (!lista.length) emCampoEl.append(el("li", { class: "estado pequeno" }, "Ninguém em campo."));
+  const lugares = lugaresEmCampo(emCampo, jogadores, lugaresFormacao(jogo.formacao));
+  $("titulo-onze").textContent = `${ao_vivo() ? "Em campo" : "Em campo no fim"} (${lugares.length})${jogo.formacao ? " · " + jogo.formacao : ""}`;
+  emCampoEl.replaceChildren(
+    campoOnze(lugares, {
+      equipa,
+      extra: (l) => (amarelos.get(l.jogador.id_jogador) ? el("span", { class: "cartao-mini amarelo cartao-lugar", title: "Amarelo" }) : null),
+    })
+  );
   const fora = [...expulsos].map((id) => jogadores.get(id)).filter(Boolean);
   bancoEl.replaceChildren(
-    ...banco.map((j) => linhaOnze(j, null, amarelos.get(j.id_jogador), false)),
-    ...fora.map((j) => linhaOnze(j, null, 0, true))
+    ...banco.map((j) => linhaBanco(j, amarelos.get(j.id_jogador), false)),
+    ...fora.map((j) => linhaBanco(j, 0, true))
   );
   $("bloco-banco").hidden = !banco.length && !fora.length;
 }
@@ -239,7 +252,8 @@ function listaMarcadores(lado) {
     if (ev.tipo === "autogolo") nome = ev.equipa === "nossa" ? `${nomeJogador(ev.participante1) || "?"} (p.b.)` : "Autogolo";
     else nome = lado === "nossa" ? nomeJogador(ev.participante1) : null;
     if (!nome) nome = "Golo";
-    const min = textoMinuto(ev);
+    let min = textoMinuto(ev);
+    if (ev.tipo === "penalti") min = `${min}${min ? " " : ""}(pen.)`;
     if (!porNome.has(nome)) porNome.set(nome, []);
     if (min) porNome.get(nome).push(min);
     else porNome.get(nome).push(null);
@@ -280,7 +294,8 @@ function desenharEstatisticas() {
   const conta = (lado, f) => eventos.filter((ev) => ev.equipa === lado && f(ev)).length;
   const linhas = [
     ["Golos", (l) => (l === "nossa" ? jogo.golos_nossos : jogo.golos_adversario)],
-    ["Remates", (l) => conta(l, (ev) => ev.tipo === "remate" || ev.tipo === "golo")],
+    ["Remates", (l) => conta(l, (ev) => ev.tipo === "remate" || ev.tipo === "golo" || ev.tipo === "penalti")],
+    ["Penáltis", (l) => conta(l, (ev) => ev.tipo === "penalti")],
     ["Cantos", (l) => conta(l, (ev) => ev.tipo === "canto")],
     ["Faltas", (l) => conta(l, (ev) => ev.tipo === "falta")],
     ["Amarelos", (l) => conta(l, (ev) => ev.tipo === "amarelo")],
@@ -341,6 +356,14 @@ function textoEvento(ev) {
     case "falta":
       if (nossa) return [`Falta${p1 ? " de " + p1 : ` · ${nomeEquipa}`}`];
       return [`Falta · ${nomeEquipa}`, p2 ? sec(`sobre ${p2}`) : null];
+    case "penalti": {
+      const res = { golo: "marcado", falhado: "falhado", defendido: "defendido" }[ev.resultado] || "";
+      const titulo = `Penálti ${res}${nossa && p1 ? " · " + p1 : nossa ? "" : " · " + nomeEquipa}`;
+      return [
+        ev.resultado === "golo" ? el("strong", {}, titulo) : titulo,
+        p2 ? sec(nossa ? `sofrido por ${p2}` : `cometido por ${p2}`) : null,
+      ];
+    }
     case "intervalo":
     case "fim_jogo":
       return [el("strong", {}, TIPOS[ev.tipo].nome)];
@@ -352,7 +375,7 @@ function textoEvento(ev) {
 }
 
 function desenharCronologia() {
-  let lista = eventos.filter((ev) => ev.tipo !== "titular");
+  let lista = eventos.filter((ev) => ev.tipo !== "titular" && ev.tipo !== "suplente");
   // Ao vivo, o evento mais recente aparece em cima.
   if (ao_vivo()) lista = [...lista].reverse();
   estadoCronologia.hidden = lista.length > 0;
@@ -371,7 +394,7 @@ function desenharCronologia() {
       });
       return el(
         "li",
-        { class: `evento ${divisor ? "divisor" : ev.equipa || ""} tipo-${ev.tipo}` },
+        { class: `evento ${divisor ? "divisor" : ev.equipa || ""} tipo-${ev.tipo}${ev.tipo === "penalti" && ev.resultado === "golo" ? " tipo-golo" : ""}` },
         el("span", { class: "minuto-evento-txt" }, textoMinuto(ev) || "–"),
         iconeEvento(ev.tipo),
         el("span", { class: "texto-evento" }, ...textoEvento(ev)),
@@ -383,7 +406,7 @@ function desenharCronologia() {
 
 // ---------- Botões de eventos ----------
 
-const BOTOES = ["golo", "remate", "canto", "falta", "amarelo", "encarnado", "substituicao", "autogolo"];
+const BOTOES = ["golo", "remate", "canto", "falta", "amarelo", "encarnado", "substituicao", "penalti", "autogolo"];
 
 function desenharBotoes() {
   painelAcoes.hidden = !ao_vivo();
@@ -413,8 +436,15 @@ function passosEvento(tipo, lado) {
   const { emCampo, banco } = onze();
   const emCampoJ = [...emCampo.keys()].map((id) => jogadores.get(id)).filter(Boolean);
   const todos = [...emCampoJ, ...banco];
+  // Penálti: primeiro o resultado (golo, falhado, defendido).
+  const resultado = {
+    campo: "resultado",
+    pergunta: "Como acabou o penálti?",
+    textos: Object.entries(RESULTADOS_PENALTI).map(([valor, texto]) => ({ valor, texto })),
+  };
   if (lado === "adversario") {
     if (tipo === "falta") return [{ campo: "participante2", pergunta: "Quem sofreu a falta?", opcoes: emCampoJ, saltar: "Não sei" }];
+    if (tipo === "penalti") return [resultado, { campo: "participante2", pergunta: "Quem cometeu o penálti?", opcoes: emCampoJ, saltar: "Não sei" }];
     return [];
   }
   const p = (pergunta, opcoes, saltar = "Não sei", campo = "participante1") => ({ campo, pergunta, opcoes, saltar });
@@ -434,6 +464,8 @@ function passosEvento(tipo, lado) {
       return [p("Quem viu o cartão?", todos)];
     case "substituicao":
       return [p("Quem sai?", emCampoJ), p("Quem entra?", banco, "Não sei", "participante2")];
+    case "penalti":
+      return [resultado, p("Quem bateu o penálti?", emCampoJ), { ...p("Quem sofreu a falta?", emCampoJ, "Não sei", "participante2"), excluir: "participante1" }];
     default:
       return [];
   }
@@ -464,6 +496,17 @@ async function registar(tipo, lado) {
 function mostrarPasso() {
   const passo = pedido.passos[pedido.indice];
   $("pergunta-evento").textContent = passo.pergunta;
+  if (passo.textos) {
+    escolhas.replaceChildren(
+      ...passo.textos.map(({ valor, texto }) => {
+        const b = el("button", { type: "button", class: `escolha-jogador escolha-texto resultado-${valor}` }, texto);
+        b.addEventListener("click", () => escolher(valor));
+        return b;
+      })
+    );
+    btnSaltar.hidden = true;
+    return;
+  }
   const excluir = passo.excluir ? pedido.valores[passo.excluir] : null;
   const opcoes = passo.opcoes
     .filter((j) => j.id_jogador !== excluir)
