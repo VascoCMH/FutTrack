@@ -22,6 +22,21 @@ Tabela `equipas`:
 | `cor_secundaria` | TEXT | cor secundária (`#rrggbb`) |
 | `nome_imagem` | TEXT | nome do ficheiro do logotipo |
 
+Tabela `games` (jogos de uma equipa):
+
+| coluna | descrição |
+|---|---|
+| `game_id` | identificador do jogo |
+| `team_id` | equipa (liga a `equipas`) |
+| `data` | data do jogo (`AAAA-MM-DD`) |
+| `competicao` | nome da competição |
+| `nome_adversario` | nome da equipa adversária |
+| `cor_principal_adversario`, `cor_secundaria_adversario` | cores do adversário |
+| `local` | `casa`, `fora` ou `neutro` |
+| `golos_nossos`, `golos_adversario` | resultado |
+| `expulsos_nossos`, `expulsos_adversario` | número de expulsões |
+| `penaltis_nossos`, `penaltis_adversario` | só preenchidos se o jogo acabou empatado e foi a penáltis |
+
 O ficheiro SQLite e as imagens dos logotipos são guardados no IndexedDB do browser. Os logotipos são reduzidos para 256×256 px em PNG.
 
 ## Estrutura
@@ -29,7 +44,10 @@ O ficheiro SQLite e as imagens dos logotipos são guardados no IndexedDB do brow
 - `index.html`: página principal
 - `css/styles.css`: estilos
 - `js/db.js`: base de dados (SQLite + IndexedDB)
-- `js/app.js`: ecrãs e interação
+- `js/app.js`: arranque e navegação entre ecrãs
+- `js/vista-equipas.js`: lista de equipas e criação de equipas
+- `js/vista-equipa.js`: página da equipa, últimos jogos e registo de jogos
+- `js/util.js`: funções partilhadas
 - `sw.js`: service worker (funcionamento offline). Aumenta `VERSAO` sempre que mudares ficheiros.
 - `manifest.webmanifest`, `icons/`: instalação como app
 - `vendor/`: sql.js 1.17.0 (licença MIT)
