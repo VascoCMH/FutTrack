@@ -43,11 +43,12 @@
         </div>
       </div>
       <nav class="separadores" aria-label="Secções da equipa">
-        <a class="separador ativo" aria-current="page">Jogos</a>
+        <a id="sep-jogos" class="separador">Jogos</a>
+        <a id="sep-plantel" class="separador">Plantel</a>
       </nav>
     </header>
 
-    <main class="conteudo-equipa">
+    <main id="secao-jogos" class="conteudo-equipa">
       <section class="painel resumo" aria-label="Resumo">
         <div class="resumo-bloco">
           <span class="resumo-titulo">Forma</span>
@@ -65,7 +66,24 @@
       </section>
     </main>
 
+    <main id="secao-plantel" class="conteudo-equipa" hidden>
+      <section class="painel">
+        <div class="painel-titulo">
+          <h2>Plantel</h2>
+          <span id="contagem-plantel" class="contagem"></span>
+        </div>
+        <div class="cabecalho-plantel" aria-hidden="true">
+          <span>Nº</span><span></span><span>Jogador</span><span>Posições</span>
+        </div>
+        <p id="estado-plantel" class="estado pequeno" hidden></p>
+        <ul id="lista-plantel" class="lista-plantel"></ul>
+      </section>
+    </main>
+
     <button id="btn-novo-jogo" class="fab" type="button" aria-label="Registar jogo" title="Registar jogo">
+      <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" fill="currentColor"/></svg>
+    </button>
+    <button id="btn-novo-jogador" class="fab" type="button" aria-label="Adicionar jogador" title="Adicionar jogador" hidden>
       <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" fill="currentColor"/></svg>
     </button>
   </section>
@@ -192,6 +210,63 @@
         <button type="submit" id="btn-guardar-jogo" class="btn primario">Guardar jogo</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- ===================== Diálogo: novo jogador ===================== -->
+  <dialog id="dialogo-jogador" class="dialogo largo">
+    <form id="form-jogador" method="dialog" novalidate>
+      <h2>Novo jogador</h2>
+
+      <div class="grelha-jogador">
+        <div>
+          <span class="rotulo">Foto</span>
+          <div id="zona-foto" class="zona-imagem foto" tabindex="0" role="button" aria-label="Escolher ou arrastar foto do jogador">
+            <img id="preview-foto" alt="" hidden>
+            <div id="texto-foto" class="texto-zona">
+              <strong>Arrasta a foto</strong>
+              <span>ou clica</span>
+            </div>
+            <button id="btn-remover-foto" class="remover-imagem" type="button" hidden aria-label="Remover foto">×</button>
+          </div>
+          <input id="campo-foto" type="file" accept="image/*" hidden>
+        </div>
+
+        <div>
+          <label class="campo">
+            <span>Nome do jogador</span>
+            <input id="jogador-nome" type="text" maxlength="60" autocomplete="off" required placeholder="Ex.: João Pedro Silva">
+          </label>
+          <div class="linha-campos">
+            <label class="campo cresce">
+              <span>Alcunha (opcional)</span>
+              <input id="jogador-alcunha" type="text" maxlength="30" autocomplete="off" placeholder="Ex.: Joãozinho">
+            </label>
+            <label class="campo numero-campo">
+              <span>Número</span>
+              <input id="jogador-numero" type="number" min="0" max="99" inputmode="numeric" placeholder="—">
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <span class="rotulo">Posições <small>· toca numa posição para mudar o nível</small></span>
+      <div class="editor-posicoes">
+        <div id="editor-campo"></div>
+        <div id="editor-legenda"></div>
+      </div>
+
+      <p id="erro-jogador" class="erro" hidden></p>
+
+      <div class="acoes">
+        <button type="button" id="btn-cancelar-jogador" class="btn secundario">Cancelar</button>
+        <button type="submit" id="btn-guardar-jogador" class="btn primario">Adicionar jogador</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===================== Diálogo: ficha do jogador ===================== -->
+  <dialog id="dialogo-ficha" class="dialogo largo ficha">
+    <div id="conteudo-ficha"></div>
   </dialog>
 
   <script src="vendor/sql-wasm.js"></script>

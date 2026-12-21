@@ -37,6 +37,27 @@ Tabela `games` (jogos de uma equipa):
 | `expulsos_nossos`, `expulsos_adversario` | número de expulsões |
 | `penaltis_nossos`, `penaltis_adversario` | só preenchidos se o jogo acabou empatado e foi a penáltis |
 
+Tabela `jogadores` (plantel de uma equipa):
+
+| coluna | descrição |
+|---|---|
+| `id_jogador` | identificador do jogador |
+| `team_id` | equipa (liga a `equipas`) |
+| `nome_jogador` | nome completo |
+| `numero` | número da camisola (0–99, opcional) |
+| `nome_foto` | nome do ficheiro da foto |
+| `alcunha` | nome mostrado na app; se for NULL mostra-se o nome |
+
+Tabela `jogador_posicoes` (uma linha por posição em que o jogador pode jogar):
+
+| coluna | descrição |
+|---|---|
+| `id_jogador` | jogador (liga a `jogadores`) |
+| `posicao` | `GR`, `DD`, `DC`, `DE`, `ALD`, `ALE`, `MDC`, `MD`, `MC`, `ME`, `MOD`, `MOC`, `MOE`, `PL` |
+| `nivel` | 4 = Natural, 3 = Eficiente, 2 = Competente, 1 = Pouco eficaz |
+
+Uma posição sem linha nesta tabela quer dizer que o jogador não joga lá.
+
 O ficheiro SQLite e as imagens dos logotipos são guardados no IndexedDB do browser. Os logotipos são reduzidos para 256×256 px em PNG.
 
 ## Estrutura
@@ -47,6 +68,9 @@ O ficheiro SQLite e as imagens dos logotipos são guardados no IndexedDB do brow
 - `js/app.js`: arranque e navegação entre ecrãs
 - `js/vista-equipas.js`: lista de equipas e criação de equipas
 - `js/vista-equipa.js`: página da equipa, últimos jogos e registo de jogos
+- `js/vista-plantel.js`: plantel, ficha do jogador e criação de jogadores
+- `js/posicoes.js`: posições do campo e níveis
+- `js/zona-imagem.js`: zona para arrastar imagens (logotipos e fotos)
 - `js/util.js`: funções partilhadas
 - `sw.js`: service worker (funcionamento offline). Aumenta `VERSAO` sempre que mudares ficheiros.
 - `manifest.webmanifest`, `icons/`: instalação como app
