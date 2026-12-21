@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>FutTrack</title>
+  <meta name="theme-color" content="#0f1712">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topo">
+    <h1>Fut<span>Track</span></h1>
+    <p class="subtitulo">As tuas equipas</p>
+  </header>
+
+  <main>
+    <p id="estado" class="estado">A carregar…</p>
+    <ul id="lista-equipas" class="lista-equipas" aria-label="Equipas"></ul>
+  </main>
+
+  <button id="btn-nova" class="fab" type="button" aria-label="Criar nova equipa" title="Criar nova equipa">
+    <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" fill="currentColor"/></svg>
+  </button>
+
+  <dialog id="dialogo-equipa" class="dialogo">
+    <form id="form-equipa" method="dialog" novalidate>
+      <h2>Nova equipa</h2>
+
+      <label class="campo">
+        <span>Nome da equipa</span>
+        <input id="campo-nome" name="nome_equipa" type="text" maxlength="60" required autocomplete="off" placeholder="Ex.: Sporting Clube da Vila">
+      </label>
+      <p id="erro-nome" class="erro" hidden>Escreve o nome da equipa.</p>
+
+      <div class="cores">
+        <label class="campo cor">
+          <span>Cor principal</span>
+          <input id="campo-cor1" name="cor_principal" type="color" value="#1e7a3c">
+        </label>
+        <label class="campo cor">
+          <span>Cor secundária</span>
+          <input id="campo-cor2" name="cor_secundaria" type="color" value="#ffffff">
+        </label>
+      </div>
+
+      <span class="rotulo">Logotipo</span>
+      <div id="zona-imagem" class="zona-imagem" tabindex="0" role="button" aria-label="Escolher ou arrastar imagem do logotipo">
+        <img id="preview-imagem" alt="" hidden>
+        <div id="texto-zona" class="texto-zona">
+          <strong>Arrasta uma imagem para aqui</strong>
+          <span>ou clica para escolher</span>
+        </div>
+        <button id="btn-remover-imagem" class="remover-imagem" type="button" hidden aria-label="Remover imagem">×</button>
+      </div>
+      <input id="campo-imagem" type="file" accept="image/*" hidden>
+
+      <div class="preview-cartao">
+        <span class="rotulo">Pré-visualização</span>
+        <div id="preview-cartao"></div>
+      </div>
+
+      <div class="acoes">
+        <button type="button" id="btn-cancelar" class="btn secundario">Cancelar</button>
+        <button type="submit" id="btn-guardar" class="btn primario">Criar equipa</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="vendor/sql-wasm.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
