@@ -1,21 +1,26 @@
-// Arranque da app e navegação entre ecrãs (#/ e #/equipa/ID).
+// Arranque da app e navegação entre ecrãs (#/, #/equipa/ID e #/jogo/ID).
 import { iniciarBaseDados } from "./db.js";
 import { mostrarEquipas } from "./vista-equipas.js";
 import { mostrarEquipa, sairEquipa } from "./vista-equipa.js";
+import { mostrarJogo, sairJogo } from "./vista-jogo.js";
 
 const vistaEquipas = document.getElementById("vista-equipas");
 const vistaEquipa = document.getElementById("vista-equipa");
+const vistaJogo = document.getElementById("vista-jogo");
 
 async function navegar() {
   const m = location.hash.match(/^#\/equipa\/(\d+)(?:\/(plantel|tatica))?$/);
+  const mJogo = location.hash.match(/^#\/jogo\/(\d+)$/);
+  if (!mJogo) sairJogo();
+  if (!m) sairEquipa();
+  vistaEquipas.hidden = !!(m || mJogo);
+  vistaEquipa.hidden = !m;
+  vistaJogo.hidden = !mJogo;
   if (m) {
-    vistaEquipas.hidden = true;
-    vistaEquipa.hidden = false;
     await mostrarEquipa(Number(m[1]), m[2] || "jogos");
+  } else if (mJogo) {
+    mostrarJogo(Number(mJogo[1]));
   } else {
-    sairEquipa();
-    vistaEquipa.hidden = true;
-    vistaEquipas.hidden = false;
     document.title = "FutTrack";
     await mostrarEquipas();
   }

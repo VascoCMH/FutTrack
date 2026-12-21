@@ -5,12 +5,17 @@ import {
   listarJogos,
   resumoJogos,
   criarJogo,
+  criarJogoDetalhado,
+  listarJogadores,
   listarCompeticoes,
   listarAdversarios,
 } from "./db.js";
 import { el, elementoLogo, corTexto, formatarData, hojeISO, UrlsImagens } from "./util.js";
 import { mostrarPlantel } from "./vista-plantel.js";
 import { mostrarTatica } from "./vista-tatica.js";
+import { nomeMostrado } from "./vista-plantel.js";
+import { POSICOES } from "./posicoes.js";
+import { lerMinuto } from "./eventos.js";
 
 const urls = new UrlsImagens();
 let equipaAtual = null;
@@ -76,7 +81,8 @@ function lado(nome, cor1, cor2, expulsos, nosso, alinhamento) {
   );
 }
 
-export function linhaJogo(jogo, equipa) {
+// clicavel: a linha abre o ecrã do jogo (não na pré-visualização do formulário).
+export function linhaJogo(jogo, equipa, clicavel = false) {
   const nos = {
     nome: equipa.nome_equipa,
     cor1: equipa.cor_principal,
@@ -123,10 +129,10 @@ export function linhaJogo(jogo, equipa) {
   const LOCAIS = { casa: ["C", "Casa"], fora: ["F", "Fora"], neutro: ["N", "Campo neutro"] };
   const [letra, local] = LOCAIS[jogo.local];
 
-  return el(
+  const li = el(
     "li",
-    { class: "jogo" },
-    bola(jogo),
+    { class: `jogo${clicavel ? " clicavel" : ""}${jogo.estado === "em_curso" ? " em-curso" : ""}` },
+    jogo.estado === "em_curso" ? el("span", { class: "bola vivo", title: "Jogo a decorrer" }) : bola(jogo),
     el(
       "div",
       { class: "data-jogo" },
@@ -140,7 +146,8 @@ export function linhaJogo(jogo, equipa) {
         "div",
         { class: "meta-jogo" },
         el("span", { class: `local ${jogo.local}`, title: local }, letra),
-        el("span", { class: "competicao" }, jogo.competicao)
+        el("span", { class: "competicao" }, jogo.competicao),
+        jogo.estado === "em_curso" ? el("span", { class: "ao-vivo" }, "Ao vivo") : null
       ),
       el(
         "div",
@@ -151,6 +158,20 @@ export function linhaJogo(jogo, equipa) {
       )
     )
   );
+  if (clicavel) {
+    const abrir = () => (location.hash = `#/jogo/${jogo.game_id}`);
+    li.tabIndex = 0;
+    li.setAttribute("role", "link");
+    li.setAttribute("aria-label", `Abrir jogo contra ${jogo.nome_adversario}`);
+    li.addEventListener("click", abrir);
+    li.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        abrir();
+      }
+    });
+  }
+  return li;
 }
 
 // ---------- Ecrã ----------
@@ -211,12 +232,12 @@ export async function mostrarEquipa(team_id, separador = "jogos") {
 function desenharJogos() {
   const equipa = equipaAtual;
   const jogos = listarJogos(equipa.team_id);
-  listaJogos.replaceChildren(...jogos.map((j) => linhaJogo(j, equipa)));
+  listaJogos.replaceChildren(...jogos.map((j) => linhaJogo(j, equipa, true)));
   estadoJogos.hidden = jogos.length > 0;
   estadoJogos.innerHTML = "Ainda não há jogos registados.<br>Carrega no <strong>+</strong> para registar o primeiro.";
 
-  // Forma: últimos 5 jogos, do mais antigo (esquerda) para o mais recente (direita).
-  const ultimos = jogos.slice(0, 5).reverse();
+  // Forma: últimos 5 jogos terminados, do mais antigo (esquerda) para o mais recente (direita).
+  const ultimos = jogos.filter((j) => j.estado !== "em_curso").slice(0, 5).reverse();
   forma.replaceChildren(
     ...ultimos.map((j) => {
       const b = bola(j);
@@ -251,6 +272,7 @@ export function sairEquipa() {
 }
 
 // ---------- Formulário de novo jogo ----------
+// Passo 1: escolher "Simples" ou "In depth". Passo 2: dados do jogo.
 
 const dialogo = document.getElementById("dialogo-jogo");
 const form = document.getElementById("form-jogo");
@@ -267,22 +289,38 @@ const f = {
   comPenaltis: document.getElementById("jogo-com-penaltis"),
   penNossos: document.getElementById("jogo-pen-nossos"),
   penAdv: document.getElementById("jogo-pen-adv"),
+  duracao: document.getElementById("jogo-duracao"),
 };
+const tituloJogo = document.getElementById("titulo-jogo");
+const escolhaModo = document.getElementById("escolha-modo");
+const corpoForm = document.getElementById("corpo-form-jogo");
+const parteSimples = document.getElementById("parte-simples");
+const parteDetalhada = document.getElementById("parte-detalhada");
+const detalheNossos = document.getElementById("detalhe-nossos");
+const listaTitulares = document.getElementById("lista-titulares");
+const contagemTitulares = document.getElementById("contagem-titulares");
 const blocoPenaltis = document.getElementById("bloco-penaltis");
 const camposPenaltis = document.getElementById("campos-penaltis");
 const erroJogo = document.getElementById("erro-jogo");
 const previewJogo = document.getElementById("preview-jogo");
 const btnGuardarJogo = document.getElementById("btn-guardar-jogo");
 let adversariosConhecidos = [];
+let plantel = [];
+let modo = null; // "simples" ou "detalhado"
+// Escolhas de cada golo/expulsão, guardadas para não se perderem quando o número muda.
+let infoGolos = [];
+let infoExpulsoes = [];
 
-function inteiro(input) {
+const MAX_TITULARES = 11;
+
+function inteiro(input, max = 99) {
   const n = parseInt(input.value, 10);
-  return Number.isFinite(n) && n >= 0 ? n : 0;
+  return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : 0;
 }
 
 function lerFormulario() {
-  const golosNossos = inteiro(f.golosNossos);
-  const golosAdv = inteiro(f.golosAdv);
+  const golosNossos = inteiro(f.golosNossos, 30);
+  const golosAdv = inteiro(f.golosAdv, 30);
   const empate = golosNossos === golosAdv;
   const pen = empate && f.comPenaltis.checked;
   return {
@@ -295,12 +333,182 @@ function lerFormulario() {
     local: form.elements.local.value,
     golos_nossos: golosNossos,
     golos_adversario: golosAdv,
-    expulsos_nossos: inteiro(f.expNossos),
-    expulsos_adversario: inteiro(f.expAdv),
+    expulsos_nossos: inteiro(f.expNossos, 11),
+    expulsos_adversario: inteiro(f.expAdv, 11),
     penaltis_nossos: pen ? inteiro(f.penNossos) : null,
     penaltis_adversario: pen ? inteiro(f.penAdv) : null,
+    duracao_parte: Math.max(5, Math.min(60, inteiro(f.duracao, 60) || 45)),
   };
 }
+
+// <select> com os jogadores do plantel.
+function seletorJogador(valor, primeiras, rotulo) {
+  const sel = el("select", { "aria-label": rotulo });
+  for (const [v, texto] of primeiras) sel.append(el("option", { value: v }, texto));
+  for (const j of plantel) {
+    sel.append(el("option", { value: String(j.id_jogador) }, `${j.numero != null ? j.numero + " · " : ""}${nomeMostrado(j)}`));
+  }
+  sel.value = valor ?? "";
+  if (sel.selectedIndex < 0) sel.value = "";
+  return sel;
+}
+
+function campoMinuto(valor, rotulo) {
+  return el("input", {
+    type: "text",
+    class: "minuto-input",
+    inputmode: "numeric",
+    placeholder: "min",
+    maxlength: "6",
+    value: valor || "",
+    "aria-label": rotulo,
+    title: "Minuto (opcional). Ex.: 67 ou 45+2",
+  });
+}
+
+// Guarda o que está escrito nas linhas antes de as redesenhar.
+function lerDetalhe() {
+  detalheNossos.querySelectorAll(".linha-golo").forEach((linha, i) => {
+    const [marc, assist] = linha.querySelectorAll("select");
+    infoGolos[i] = { marcador: marc.value, assistencia: assist.value, minuto: linha.querySelector("input").value };
+  });
+  detalheNossos.querySelectorAll(".linha-expulsao").forEach((linha, i) => {
+    infoExpulsoes[i] = { jogador: linha.querySelector("select").value, minuto: linha.querySelector("input").value };
+  });
+}
+
+// Uma linha por golo nosso (marcador + assistência) e por expulsão nossa (jogador).
+function desenharDetalhe() {
+  lerDetalhe();
+  const golos = inteiro(f.golosNossos, 30);
+  const expulsos = inteiro(f.expNossos, 11);
+  const filhos = [];
+  if (golos || expulsos) {
+    filhos.push(el("span", { class: "rotulo" }, `${equipaAtual.nome_equipa}: quem marcou e quem foi expulso`));
+    if (!plantel.length) {
+      filhos.push(el("p", { class: "nota" }, "O plantel está vazio: adiciona jogadores no separador Plantel para os associar aos golos."));
+    }
+  }
+  for (let i = 0; i < golos; i++) {
+    const info = infoGolos[i] || {};
+    filhos.push(
+      el(
+        "div",
+        { class: "linha-golo" },
+        el("span", { class: "icone-linha", title: `Golo ${i + 1}` }, "⚽"),
+        seletorJogador(info.marcador, [["", "Marcador desconhecido"], ["autogolo", "Autogolo do adversário"]], `Marcador do golo ${i + 1}`),
+        seletorJogador(info.assistencia, [["", "Sem assistência"]], `Assistência do golo ${i + 1}`),
+        campoMinuto(info.minuto, `Minuto do golo ${i + 1}`)
+      )
+    );
+  }
+  for (let i = 0; i < expulsos; i++) {
+    const info = infoExpulsoes[i] || {};
+    filhos.push(
+      el(
+        "div",
+        { class: "linha-expulsao" },
+        el("span", { class: "icone-linha", title: `Expulsão ${i + 1}` }, el("span", { class: "cartao-mini encarnado" })),
+        seletorJogador(info.jogador, [["", "Jogador desconhecido"]], `Jogador expulso ${i + 1}`),
+        campoMinuto(info.minuto, `Minuto da expulsão ${i + 1}`)
+      )
+    );
+  }
+  detalheNossos.replaceChildren(...filhos);
+  detalheNossos.hidden = filhos.length === 0;
+  atualizarAssistencias();
+}
+
+// Numa linha de golo, o marcador não pode ser também quem assistiu (e num autogolo não há assistência).
+function atualizarAssistencias() {
+  detalheNossos.querySelectorAll(".linha-golo").forEach((linha) => {
+    const [marc, assist] = linha.querySelectorAll("select");
+    assist.disabled = marc.value === "autogolo";
+    if (assist.disabled) assist.value = "";
+    for (const op of assist.options) op.disabled = op.value !== "" && op.value === marc.value;
+    if (assist.value && assist.value === marc.value) assist.value = "";
+  });
+}
+
+// Eventos a gravar num jogo simples.
+function eventosSimples(jogo) {
+  lerDetalhe();
+  const id = (v) => (v && v !== "autogolo" ? Number(v) : null);
+  const eventos = [];
+  for (let i = 0; i < jogo.golos_nossos; i++) {
+    const info = infoGolos[i] || {};
+    const min = lerMinuto(info.minuto);
+    if (!min) throw new Error(`O minuto do golo ${i + 1} não é válido (ex.: 67 ou 45+2).`);
+    if (info.marcador === "autogolo") eventos.push({ tipo: "autogolo", equipa: "adversario", ...min });
+    else eventos.push({ tipo: "golo", equipa: "nossa", participante1: id(info.marcador), participante2: id(info.assistencia), ...min });
+  }
+  for (let i = 0; i < jogo.golos_adversario; i++) eventos.push({ tipo: "golo", equipa: "adversario" });
+  for (let i = 0; i < jogo.expulsos_nossos; i++) {
+    const info = infoExpulsoes[i] || {};
+    const min = lerMinuto(info.minuto);
+    if (!min) throw new Error(`O minuto da expulsão ${i + 1} não é válido (ex.: 67 ou 45+2).`);
+    eventos.push({ tipo: "encarnado", equipa: "nossa", participante1: id(info.jogador), ...min });
+  }
+  for (let i = 0; i < jogo.expulsos_adversario; i++) eventos.push({ tipo: "encarnado", equipa: "adversario" });
+  return eventos;
+}
+
+// ----- 11 titular (modo in depth) -----
+
+function melhorPosicao(j) {
+  return j.posicoes[0]?.posicao || "";
+}
+
+function desenharTitulares() {
+  document.getElementById("sem-plantel-titulares").hidden = plantel.length > 0;
+  listaTitulares.replaceChildren(
+    ...plantel.map((j) => {
+      const sel = el("select", { "aria-label": `Posição de ${nomeMostrado(j)}`, disabled: true });
+      sel.append(el("option", { value: "" }, "Posição"));
+      for (const p of POSICOES) sel.append(el("option", { value: p.id }, p.id));
+      sel.value = melhorPosicao(j);
+      const caixa = el("input", { type: "checkbox", value: String(j.id_jogador) });
+      return el(
+        "li",
+        { class: "linha-titular" },
+        el(
+          "label",
+          { class: "checkbox" },
+          caixa,
+          el("span", { class: "num-titular" }, j.numero ?? "–"),
+          el("span", { class: "nome-titular" }, nomeMostrado(j))
+        ),
+        sel
+      );
+    })
+  );
+  atualizarTitulares();
+}
+
+function atualizarTitulares() {
+  const linhas = [...listaTitulares.querySelectorAll(".linha-titular")];
+  const escolhidos = linhas.filter((l) => l.querySelector("input").checked).length;
+  for (const l of linhas) {
+    const caixa = l.querySelector("input");
+    caixa.disabled = !caixa.checked && escolhidos >= MAX_TITULARES;
+    l.querySelector("select").disabled = !caixa.checked;
+    l.classList.toggle("escolhido", caixa.checked);
+  }
+  contagemTitulares.textContent = `${escolhidos}/${MAX_TITULARES}`;
+}
+
+function lerTitulares() {
+  return [...listaTitulares.querySelectorAll(".linha-titular")]
+    .filter((l) => l.querySelector("input").checked)
+    .map((l) => ({ id_jogador: Number(l.querySelector("input").value), posicao: l.querySelector("select").value || null }));
+}
+
+listaTitulares.addEventListener("change", (e) => {
+  e.stopPropagation();
+  atualizarTitulares();
+});
+
+// ----- Abrir, passos e pré-visualização -----
 
 function atualizarFormulario() {
   const empate = inteiro(f.golosNossos) === inteiro(f.golosAdv);
@@ -315,11 +523,34 @@ function atualizarFormulario() {
   previewJogo.replaceChildren(linhaJogo(jogo, equipaAtual));
 }
 
+function escolherModo(m) {
+  modo = m;
+  escolhaModo.hidden = !!m;
+  corpoForm.hidden = !m;
+  if (!m) {
+    tituloJogo.textContent = "Registar jogo";
+    return;
+  }
+  const simples = m === "simples";
+  tituloJogo.textContent = simples ? "Jogo simples" : "Jogo ao vivo";
+  parteSimples.hidden = !simples;
+  parteDetalhada.hidden = simples;
+  btnGuardarJogo.textContent = simples ? "Guardar jogo" : "Começar jogo";
+  erroJogo.hidden = true;
+  if (simples) desenharDetalhe();
+  else desenharTitulares();
+  f.adversario.focus();
+}
+
 function abrirFormularioJogo() {
   form.reset();
   erroJogo.hidden = true;
+  infoGolos = [];
+  infoExpulsoes = [];
+  detalheNossos.replaceChildren();
   f.data.value = hojeISO();
   document.getElementById("rotulo-nossa").textContent = equipaAtual.nome_equipa;
+  plantel = listarJogadores(equipaAtual.team_id);
 
   const competicoes = listarCompeticoes(equipaAtual.team_id);
   document
@@ -332,10 +563,20 @@ function abrirFormularioJogo() {
     .getElementById("lista-adversarios")
     .replaceChildren(...adversariosConhecidos.map((a) => el("option", { value: a.nome_adversario })));
 
+  // A duração da parte do último jogo in depth é a sugestão (camadas jovens jogam partes mais curtas).
+  const ultimoDetalhado = listarJogos(equipaAtual.team_id).find((j) => j.modo === "detalhado");
+  f.duracao.value = ultimoDetalhado?.duracao_parte || 45;
+
+  escolherModo(null);
   atualizarFormulario();
   dialogo.showModal();
-  f.adversario.focus();
 }
+
+escolhaModo.addEventListener("click", (e) => {
+  const botao = e.target.closest(".opcao-modo");
+  if (botao) escolherModo(botao.dataset.modo);
+});
+document.getElementById("btn-voltar-modo").addEventListener("click", () => escolherModo(null));
 
 // Ao escolher um adversário já conhecido, preenche as cores dele.
 f.adversario.addEventListener("input", () => {
@@ -347,11 +588,18 @@ f.adversario.addEventListener("input", () => {
   }
 });
 
-form.addEventListener("input", atualizarFormulario);
-form.addEventListener("change", atualizarFormulario);
+form.addEventListener("input", (e) => {
+  if (e.target === f.golosNossos || e.target === f.expNossos) desenharDetalhe();
+  atualizarFormulario();
+});
+form.addEventListener("change", (e) => {
+  if (detalheNossos.contains(e.target)) atualizarAssistencias();
+  atualizarFormulario();
+});
 
 document.getElementById("btn-novo-jogo").addEventListener("click", abrirFormularioJogo);
 document.getElementById("btn-cancelar-jogo").addEventListener("click", () => dialogo.close());
+document.getElementById("btn-cancelar-modo").addEventListener("click", () => dialogo.close());
 
 function mostrarErro(msg, campo) {
   erroJogo.textContent = msg;
@@ -361,23 +609,49 @@ function mostrarErro(msg, campo) {
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (!modo) return;
   document.getElementById("rotulo-adv").textContent = f.adversario.value.trim() || "Adversário";
 
   const jogo = lerFormulario();
   if (!jogo.competicao) return mostrarErro("Escreve a competição.", f.competicao);
   if (!jogo.nome_adversario) return mostrarErro("Escreve o nome do adversário.", f.adversario);
-  if (jogo.penaltis_nossos != null && jogo.penaltis_nossos === jogo.penaltis_adversario) {
-    return mostrarErro("Nos penáltis tem de haver um vencedor.", f.penNossos);
+
+  if (modo === "simples") {
+    if (jogo.penaltis_nossos != null && jogo.penaltis_nossos === jogo.penaltis_adversario) {
+      return mostrarErro("Nos penáltis tem de haver um vencedor.", f.penNossos);
+    }
+    let eventos;
+    try {
+      eventos = eventosSimples(jogo);
+    } catch (err) {
+      return mostrarErro(err.message);
+    }
+    erroJogo.hidden = true;
+    btnGuardarJogo.disabled = true;
+    try {
+      await criarJogo(jogo, eventos);
+      dialogo.close();
+      desenharJogos();
+    } catch (err) {
+      console.error(err);
+      mostrarErro("Não foi possível guardar o jogo.");
+    } finally {
+      btnGuardarJogo.disabled = false;
+    }
+    return;
   }
+
+  // In depth: o resultado começa 0-0 e vai sendo calculado a partir dos eventos.
+  const titulares = lerTitulares();
   erroJogo.hidden = true;
   btnGuardarJogo.disabled = true;
   try {
-    await criarJogo(jogo);
+    const id = await criarJogoDetalhado({ ...jogo, penaltis_nossos: null, penaltis_adversario: null }, titulares);
     dialogo.close();
-    desenharJogos();
+    location.hash = `#/jogo/${id}`;
   } catch (err) {
     console.error(err);
-    mostrarErro("Não foi possível guardar o jogo.");
+    mostrarErro("Não foi possível começar o jogo.");
   } finally {
     btnGuardarJogo.disabled = false;
   }

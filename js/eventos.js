@@ -1,0 +1,44 @@
+// Tipos de evento de um jogo, ícones e minutos (45+2).
+import { el } from "./util.js";
+
+export const TIPOS = {
+  golo: { nome: "Golo", icone: "⚽" },
+  autogolo: { nome: "Autogolo", icone: "⚽" },
+  remate: { nome: "Remate", icone: "🎯" },
+  canto: { nome: "Canto", icone: "⛳" },
+  falta: { nome: "Falta", icone: "✋" },
+  amarelo: { nome: "Amarelo", icone: "" },
+  encarnado: { nome: "Vermelho", icone: "" },
+  substituicao: { nome: "Substituição", icone: "⇄" },
+  intervalo: { nome: "Intervalo", icone: "½" },
+  fim_jogo: { nome: "Fim de jogo", icone: "🏁" },
+  titular: { nome: "Titular", icone: "" },
+};
+
+// Ícone de um evento: os cartões são desenhados, os outros são texto.
+export function iconeEvento(tipo) {
+  if (tipo === "amarelo" || tipo === "encarnado") return el("span", { class: `cartao-mini ${tipo}`, "aria-hidden": "true" });
+  return el("span", { class: `icone-evento ${tipo}`, "aria-hidden": "true" }, TIPOS[tipo]?.icone || "");
+}
+
+// "45+2'" ; sem minuto devolve "".
+export function textoMinuto(ev) {
+  if (ev.minuto == null) return "";
+  return ev.minuto_extra ? `${ev.minuto}+${ev.minuto_extra}'` : `${ev.minuto}'`;
+}
+
+// Lê "67" ou "45+2". Vazio dá { minuto: null }. Texto inválido dá null.
+export function lerMinuto(texto) {
+  const t = String(texto ?? "").trim().replace(/'$/, "");
+  if (!t) return { minuto: null, minuto_extra: null };
+  const m = t.match(/^(\d{1,3})(?:\s*\+\s*(\d{1,2}))?$/);
+  if (!m) return null;
+  return { minuto: Number(m[1]), minuto_extra: m[2] ? Number(m[2]) : null };
+}
+
+// Equipa que beneficia do evento no marcador: um autogolo conta para o outro lado.
+export function equipaDoGolo(ev) {
+  if (ev.tipo === "golo") return ev.equipa;
+  if (ev.tipo === "autogolo") return ev.equipa === "nossa" ? "adversario" : "nossa";
+  return null;
+}

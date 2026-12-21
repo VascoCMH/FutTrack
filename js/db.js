@@ -118,11 +118,70 @@ export async function iniciarBaseDados() {
   db = guardado ? new SQL.Database(new Uint8Array(guardado)) : new SQL.Database();
   db.run("PRAGMA foreign_keys = ON;");
   db.run(SCHEMA);
+  migrar();
   await guardar();
 
   // Pede ao browser para não apagar os dados automaticamente.
   if (navigator.storage && navigator.storage.persist) {
     navigator.storage.persist().catch(() => {});
+  }
+}
+
+// ---------- Migrações (alterações à estrutura de bases de dados já existentes) ----------
+
+const TIPOS_EVENTO = [
+  "titular", "golo", "autogolo", "falta", "substituicao", "canto",
+  "remate", "amarelo", "encarnado", "intervalo", "fim_jogo",
+];
+
+const MIGRACOES = [
+  // 1: tabela eventos e jogos "in depth" (ao vivo com cronómetro).
+  () => {
+    db.run(`
+      ALTER TABLE games ADD COLUMN modo TEXT NOT NULL DEFAULT 'simples';    -- 'simples' ou 'detalhado'
+      ALTER TABLE games ADD COLUMN estado TEXT NOT NULL DEFAULT 'terminado'; -- 'em_curso' ou 'terminado'
+      ALTER TABLE games ADD COLUMN duracao_parte INTEGER NOT NULL DEFAULT 45;
+      ALTER TABLE games ADD COLUMN relogio TEXT;                             -- estado do cronómetro (JSON)
+
+      CREATE TABLE IF NOT EXISTS eventos (
+        id_evento      INTEGER PRIMARY KEY AUTOINCREMENT,
+        id_jogo        INTEGER NOT NULL REFERENCES games(game_id) ON DELETE CASCADE,
+        tipo           TEXT    NOT NULL CHECK (tipo IN (${TIPOS_EVENTO.map((t) => `'${t}'`).join(", ")})),
+        equipa         TEXT    CHECK (equipa IN ('nossa', 'adversario')),   -- NULL no intervalo e fim de jogo
+        participante1  INTEGER REFERENCES jogadores(id_jogador) ON DELETE SET NULL,
+        participante2  INTEGER REFERENCES jogadores(id_jogador) ON DELETE SET NULL,
+        posicao        TEXT,      -- só no 11 titular: posição onde o jogador começou
+        minuto         INTEGER,   -- NULL quando não se sabe (ex.: jogos simples antigos)
+        minuto_extra   INTEGER    -- compensação: 45+2 fica minuto 45, minuto_extra 2
+      );
+      CREATE INDEX IF NOT EXISTS idx_eventos_jogo ON eventos (id_jogo, minuto, minuto_extra, id_evento);
+    `);
+    // Converte os golos e expulsões dos jogos já registados em eventos (sem jogador nem minuto).
+    for (const g of consultar("SELECT * FROM games")) {
+      const repetir = (n, tipo, equipa) => {
+        for (let i = 0; i < n; i++) db.run("INSERT INTO eventos (id_jogo, tipo, equipa) VALUES (?, ?, ?)", [g.game_id, tipo, equipa]);
+      };
+      repetir(g.golos_nossos, "golo", "nossa");
+      repetir(g.golos_adversario, "golo", "adversario");
+      repetir(g.expulsos_nossos, "encarnado", "nossa");
+      repetir(g.expulsos_adversario, "encarnado", "adversario");
+    }
+  },
+];
+
+function migrar() {
+  let versao = consultar("PRAGMA user_version")[0].user_version;
+  while (versao < MIGRACOES.length) {
+    db.run("BEGIN");
+    try {
+      MIGRACOES[versao]();
+      versao++;
+      db.run(`PRAGMA user_version = ${versao}`);
+      db.run("COMMIT");
+    } catch (e) {
+      db.run("ROLLBACK");
+      throw e;
+    }
   }
 }
 
@@ -183,21 +242,142 @@ export function listarJogos(team_id, limite = 50) {
   );
 }
 
-export async function criarJogo(jogo) {
+export function obterJogo(game_id) {
+  const j = consultar("SELECT * FROM games WHERE game_id = ?", [game_id])[0];
+  if (!j) return null;
+  j.relogio = j.relogio ? JSON.parse(j.relogio) : null;
+  return j;
+}
+
+function inserirJogo(jogo) {
   db.run(
     `INSERT INTO games (
        team_id, data, competicao, nome_adversario,
        cor_principal_adversario, cor_secundaria_adversario, local,
        golos_nossos, golos_adversario, expulsos_nossos, expulsos_adversario,
-       penaltis_nossos, penaltis_adversario)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       penaltis_nossos, penaltis_adversario, modo, estado, duracao_parte, relogio)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, ?, ?, ?, ?, ?, ?)`,
     [
       jogo.team_id, jogo.data, jogo.competicao, jogo.nome_adversario,
       jogo.cor_principal_adversario, jogo.cor_secundaria_adversario, jogo.local,
-      jogo.golos_nossos, jogo.golos_adversario, jogo.expulsos_nossos, jogo.expulsos_adversario,
       jogo.penaltis_nossos ?? null, jogo.penaltis_adversario ?? null,
+      jogo.modo || "simples", jogo.estado || "terminado", jogo.duracao_parte || 45,
+      jogo.relogio ? JSON.stringify(jogo.relogio) : null,
     ]
   );
+  return consultar("SELECT last_insert_rowid() AS id")[0].id;
+}
+
+function inserirEvento(ev) {
+  db.run(
+    `INSERT INTO eventos (id_jogo, tipo, equipa, participante1, participante2, posicao, minuto, minuto_extra)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [ev.id_jogo, ev.tipo, ev.equipa ?? null, ev.participante1 ?? null, ev.participante2 ?? null,
+     ev.posicao ?? null, ev.minuto ?? null, ev.minuto_extra ?? null]
+  );
+  return consultar("SELECT last_insert_rowid() AS id")[0].id;
+}
+
+// Os totais da tabela games (golos e expulsões) são sempre calculados a partir dos eventos.
+function recalcularResultado(id_jogo) {
+  db.run(
+    `UPDATE games SET
+       golos_nossos = (SELECT COUNT(*) FROM eventos WHERE id_jogo = :id AND
+                        ((tipo = 'golo' AND equipa = 'nossa') OR (tipo = 'autogolo' AND equipa = 'adversario'))),
+       golos_adversario = (SELECT COUNT(*) FROM eventos WHERE id_jogo = :id AND
+                        ((tipo = 'golo' AND equipa = 'adversario') OR (tipo = 'autogolo' AND equipa = 'nossa'))),
+       expulsos_nossos = (SELECT COUNT(*) FROM eventos WHERE id_jogo = :id AND tipo = 'encarnado' AND equipa = 'nossa'),
+       expulsos_adversario = (SELECT COUNT(*) FROM eventos WHERE id_jogo = :id AND tipo = 'encarnado' AND equipa = 'adversario')
+     WHERE game_id = :id`,
+    { ":id": id_jogo }
+  );
+}
+
+function transacao(fn) {
+  db.run("BEGIN");
+  try {
+    const r = fn();
+    db.run("COMMIT");
+    return r;
+  } catch (e) {
+    db.run("ROLLBACK");
+    throw e;
+  }
+}
+
+// Jogo simples: o resultado já se sabe. `eventos` traz os golos e expulsões (com ou sem jogador).
+export async function criarJogo(jogo, eventos = []) {
+  const id = transacao(() => {
+    const id = inserirJogo({ ...jogo, modo: "simples", estado: "terminado" });
+    for (const ev of eventos) inserirEvento({ ...ev, id_jogo: id });
+    recalcularResultado(id);
+    return id;
+  });
+  await guardar();
+  return id;
+}
+
+// Jogo in depth: começa com o 11 titular e o cronómetro parado no minuto 0.
+export async function criarJogoDetalhado(jogo, titulares) {
+  const id = transacao(() => {
+    const id = inserirJogo({
+      ...jogo,
+      modo: "detalhado",
+      estado: "em_curso",
+      relogio: { periodo: 1, aCorrer: false, inicioMs: null, acumulado: 0 },
+    });
+    for (const t of titulares) {
+      inserirEvento({ id_jogo: id, tipo: "titular", equipa: "nossa", participante1: t.id_jogador, posicao: t.posicao, minuto: 0 });
+    }
+    return id;
+  });
+  await guardar();
+  return id;
+}
+
+export function listarEventos(id_jogo) {
+  return consultar(
+    `SELECT * FROM eventos WHERE id_jogo = ?
+      ORDER BY minuto IS NULL, minuto, COALESCE(minuto_extra, 0), id_evento`,
+    [id_jogo]
+  );
+}
+
+export async function adicionarEvento(ev) {
+  const id = transacao(() => {
+    const id = inserirEvento(ev);
+    recalcularResultado(ev.id_jogo);
+    return id;
+  });
+  await guardar();
+  return id;
+}
+
+export async function apagarEvento(id_evento) {
+  const ev = consultar("SELECT id_jogo FROM eventos WHERE id_evento = ?", [id_evento])[0];
+  if (!ev) return;
+  transacao(() => {
+    db.run("DELETE FROM eventos WHERE id_evento = ?", [id_evento]);
+    recalcularResultado(ev.id_jogo);
+  });
+  await guardar();
+}
+
+export async function guardarRelogio(id_jogo, relogio) {
+  db.run("UPDATE games SET relogio = ? WHERE game_id = ?", [JSON.stringify(relogio), id_jogo]);
+  await guardar();
+}
+
+export async function terminarJogo(id_jogo, { penaltis_nossos = null, penaltis_adversario = null } = {}) {
+  db.run(
+    `UPDATE games SET estado = 'terminado', penaltis_nossos = ?, penaltis_adversario = ? WHERE game_id = ?`,
+    [penaltis_nossos, penaltis_adversario, id_jogo]
+  );
+  await guardar();
+}
+
+export async function apagarJogo(id_jogo) {
+  db.run("DELETE FROM games WHERE game_id = ?", [id_jogo]); // os eventos apagam-se em cascata
   await guardar();
 }
 

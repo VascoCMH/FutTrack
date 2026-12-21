@@ -33,9 +33,30 @@ Tabela `games` (jogos de uma equipa):
 | `nome_adversario` | nome da equipa adversária |
 | `cor_principal_adversario`, `cor_secundaria_adversario` | cores do adversário |
 | `local` | `casa`, `fora` ou `neutro` |
-| `golos_nossos`, `golos_adversario` | resultado |
-| `expulsos_nossos`, `expulsos_adversario` | número de expulsões |
+| `golos_nossos`, `golos_adversario` | resultado (calculado a partir da tabela `eventos`) |
+| `expulsos_nossos`, `expulsos_adversario` | número de expulsões (calculado a partir da tabela `eventos`) |
 | `penaltis_nossos`, `penaltis_adversario` | só preenchidos se o jogo acabou empatado e foi a penáltis |
+| `modo` | `simples` (registado depois do jogo) ou `detalhado` (in depth, ao vivo com cronómetro) |
+| `estado` | `em_curso` (jogo ao vivo a decorrer) ou `terminado` |
+| `duracao_parte` | minutos de cada parte (45 por defeito) |
+| `relogio` | estado do cronómetro em JSON: parte, se está a correr e tempo decorrido |
+
+Tabela `eventos` (o que aconteceu em cada jogo):
+
+| coluna | descrição |
+|---|---|
+| `id_evento` | identificador do evento |
+| `id_jogo` | jogo (liga a `games`; apagar o jogo apaga os eventos) |
+| `tipo` | `titular`, `golo`, `autogolo`, `falta`, `substituicao`, `canto`, `remate`, `amarelo`, `encarnado`, `intervalo`, `fim_jogo` |
+| `equipa` | `nossa` ou `adversario` (vazio no intervalo e no fim de jogo) |
+| `participante1` | jogador do plantel: quem marcou, rematou, fez a falta, viu o cartão, saiu, ou o titular |
+| `participante2` | jogador do plantel: quem assistiu, quem entrou, ou quem sofreu a falta do adversário |
+| `posicao` | no `titular`, a posição onde começou; na `substituicao`, a posição que o jogador que entra ocupa |
+| `minuto`, `minuto_extra` | minuto do evento; 45+2 fica `minuto` 45 e `minuto_extra` 2. Vazio quando não se sabe |
+
+Os jogadores do adversário não estão no plantel, por isso os eventos do adversário não têm participantes (exceto a falta, onde `participante2` pode ser o nosso jogador que a sofreu). Um `autogolo` com `equipa` = `nossa` é um golo para o adversário. Um segundo amarelo regista também um `encarnado`.
+
+As alterações à estrutura de bases de dados já existentes estão em `MIGRACOES` (em `js/db.js`) e usam `PRAGMA user_version`. Na versão 1, os golos e expulsões dos jogos antigos foram convertidos em eventos sem jogador e sem minuto.
 
 Tabela `jogadores` (plantel de uma equipa):
 
@@ -69,7 +90,9 @@ O ficheiro SQLite e as imagens dos logotipos são guardados no IndexedDB do brow
 - `js/db.js`: base de dados (SQLite + IndexedDB)
 - `js/app.js`: arranque e navegação entre ecrãs
 - `js/vista-equipas.js`: lista de equipas e criação de equipas
-- `js/vista-equipa.js`: página da equipa, últimos jogos e registo de jogos
+- `js/vista-equipa.js`: página da equipa, últimos jogos e registo de jogos (simples ou in depth)
+- `js/vista-jogo.js`: ecrã de um jogo: marcador, cronómetro, botões de eventos, cronologia, estatísticas e onze em campo
+- `js/eventos.js`: tipos de evento, ícones e minutos (45+2)
 - `js/vista-plantel.js`: plantel, ficha do jogador e criação de jogadores
 - `js/vista-tatica.js`: Tactics board (ímanes que se arrastam)
 - `js/posicoes.js`: posições do campo e níveis

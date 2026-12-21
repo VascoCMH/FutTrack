@@ -144,6 +144,111 @@
     </button>
   </section>
 
+  <!-- ===================== Ecrã: um jogo (ao vivo ou terminado) ===================== -->
+  <section id="vista-jogo" class="vista" hidden>
+    <header id="cabecalho-jogo" class="cabecalho-jogo">
+      <div class="topo-jogo">
+        <a id="voltar-jogo" class="voltar" aria-label="Voltar aos jogos">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z" fill="currentColor"/></svg>
+          <span>Jogos</span>
+        </a>
+        <span id="meta-jogo" class="meta-jogo-cab"></span>
+      </div>
+      <div id="placar" class="placar"></div>
+      <div id="relogio-bloco" class="relogio-bloco">
+        <span id="periodo" class="periodo"></span>
+        <span id="relogio" class="relogio" aria-live="off">00:00</span>
+        <div id="controlos-relogio" class="controlos-relogio"></div>
+      </div>
+    </header>
+
+    <main class="conteudo-jogo">
+      <section id="painel-acoes" class="painel painel-acoes" aria-label="Registar evento">
+        <div class="colunas-acoes">
+          <div class="coluna-acoes" data-equipa="nossa">
+            <span id="nome-acoes-nossa" class="titulo-acoes"></span>
+            <div class="botoes-eventos"></div>
+          </div>
+          <div class="coluna-acoes" data-equipa="adversario">
+            <span id="nome-acoes-adv" class="titulo-acoes"></span>
+            <div class="botoes-eventos"></div>
+          </div>
+        </div>
+        <p class="dica-jogo">Os eventos ficam no minuto do cronómetro. Podes mudar o minuto antes de escolher o jogador.</p>
+      </section>
+
+      <div class="grelha-jogo">
+        <section class="painel">
+          <div class="painel-titulo"><h2>Cronologia</h2></div>
+          <p id="estado-cronologia" class="estado pequeno" hidden></p>
+          <ol id="cronologia" class="cronologia"></ol>
+        </section>
+
+        <div class="coluna-lateral">
+          <section class="painel">
+            <div class="painel-titulo"><h2>Estatísticas</h2></div>
+            <div id="estatisticas" class="estatisticas"></div>
+          </section>
+          <section class="painel">
+            <div class="painel-titulo"><h2 id="titulo-onze">Em campo</h2></div>
+            <ul id="em-campo" class="lista-onze"></ul>
+            <div id="bloco-banco">
+              <span class="rotulo">Banco</span>
+              <ul id="banco" class="lista-onze suplentes"></ul>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div class="acoes-fundo">
+        <button id="btn-apagar-jogo" type="button" class="btn perigo pequeno">Apagar jogo</button>
+      </div>
+    </main>
+  </section>
+
+  <!-- ===================== Diálogo: escolher jogador para um evento ===================== -->
+  <dialog id="dialogo-evento" class="dialogo largo">
+    <form id="form-evento" method="dialog" novalidate>
+      <div class="cab-evento">
+        <h2 id="titulo-evento"></h2>
+        <label class="campo minuto-evento">
+          <span>Minuto</span>
+          <input id="evento-minuto" type="text" inputmode="numeric" maxlength="6" autocomplete="off">
+        </label>
+      </div>
+      <p id="pergunta-evento" class="pergunta-evento"></p>
+      <div id="escolhas-evento" class="escolhas-jogador"></div>
+      <p id="erro-evento" class="erro" hidden></p>
+      <div class="acoes">
+        <button type="button" id="btn-cancelar-evento" class="btn secundario">Cancelar</button>
+        <button type="button" id="btn-saltar-evento" class="btn secundario" hidden></button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===================== Diálogo: fim de jogo ===================== -->
+  <dialog id="dialogo-fim" class="dialogo">
+    <form id="form-fim" method="dialog" novalidate>
+      <h2>Terminar o jogo?</h2>
+      <p id="texto-fim" class="nota"></p>
+      <div id="bloco-penaltis-fim" class="bloco-penaltis">
+        <label class="checkbox">
+          <input id="fim-com-penaltis" type="checkbox">
+          <span>Decidido nos penáltis</span>
+        </label>
+        <div id="campos-penaltis-fim" class="marcador-form" hidden>
+          <label class="campo"><span>Penáltis nossos</span><input id="fim-pen-nossos" type="number" min="0" max="99" value="0" inputmode="numeric"></label>
+          <label class="campo"><span>Penáltis adversário</span><input id="fim-pen-adv" type="number" min="0" max="99" value="0" inputmode="numeric"></label>
+        </div>
+      </div>
+      <p id="erro-fim" class="erro" hidden></p>
+      <div class="acoes">
+        <button type="button" id="btn-cancelar-fim" class="btn secundario">Continuar o jogo</button>
+        <button type="submit" class="btn primario">Terminar</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- ===================== Diálogo: nova equipa ===================== -->
   <dialog id="dialogo-equipa" class="dialogo">
     <form id="form-equipa" method="dialog" novalidate>
@@ -190,80 +295,120 @@
   </dialog>
 
   <!-- ===================== Diálogo: novo jogo ===================== -->
-  <dialog id="dialogo-jogo" class="dialogo">
+  <dialog id="dialogo-jogo" class="dialogo largo">
     <form id="form-jogo" method="dialog" novalidate>
-      <h2>Registar jogo</h2>
+      <h2 id="titulo-jogo">Registar jogo</h2>
 
-      <div class="linha-campos">
+      <!-- Passo 1: escolher o modo -->
+      <div id="escolha-modo" class="escolha-modo">
+        <button type="button" class="opcao-modo" data-modo="simples">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 9h1.5M9 12h1.5m3-3H15m-1.5 3H15M4 15h16"/></svg>
+          <strong>Simples</strong>
+          <span>O jogo já acabou. Registas o resultado, quem marcou, quem assistiu e quem foi expulso.</span>
+        </button>
+        <button type="button" class="opcao-modo" data-modo="detalhado">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 13V9m-2-6.5h4M18 6l1.5-1.5"/></svg>
+          <strong>In depth · ao vivo</strong>
+          <span>Durante o jogo, com cronómetro. Escolhes o 11 titular e registas golos, remates, cantos, faltas, cartões e substituições ao minuto.</span>
+        </button>
+        <div class="acoes">
+          <button type="button" id="btn-cancelar-modo" class="btn secundario">Cancelar</button>
+        </div>
+      </div>
+
+      <!-- Passo 2: dados do jogo -->
+      <div id="corpo-form-jogo" hidden>
+        <div class="linha-campos">
+          <label class="campo">
+            <span>Data</span>
+            <input id="jogo-data" type="date" required>
+          </label>
+          <label class="campo cresce">
+            <span>Competição</span>
+            <input id="jogo-competicao" type="text" list="lista-competicoes" maxlength="60" autocomplete="off" required placeholder="Ex.: Distrital Sub-15">
+            <datalist id="lista-competicoes"></datalist>
+          </label>
+        </div>
+
         <label class="campo">
-          <span>Data</span>
-          <input id="jogo-data" type="date" required>
+          <span>Adversário</span>
+          <input id="jogo-adversario" type="text" list="lista-adversarios" maxlength="60" autocomplete="off" required placeholder="Nome da equipa adversária">
+          <datalist id="lista-adversarios"></datalist>
         </label>
-        <label class="campo cresce">
-          <span>Competição</span>
-          <input id="jogo-competicao" type="text" list="lista-competicoes" maxlength="60" autocomplete="off" required placeholder="Ex.: Distrital Sub-15">
-          <datalist id="lista-competicoes"></datalist>
-        </label>
-      </div>
 
-      <label class="campo">
-        <span>Adversário</span>
-        <input id="jogo-adversario" type="text" list="lista-adversarios" maxlength="60" autocomplete="off" required placeholder="Nome da equipa adversária">
-        <datalist id="lista-adversarios"></datalist>
-      </label>
-
-      <div class="cores">
-        <label class="campo cor">
-          <span>Cor principal adversário</span>
-          <input id="jogo-cor1" type="color" value="#888888">
-        </label>
-        <label class="campo cor">
-          <span>Cor secundária adversário</span>
-          <input id="jogo-cor2" type="color" value="#ffffff">
-        </label>
-      </div>
-
-      <span class="rotulo">Local</span>
-      <div class="segmentado" role="radiogroup" aria-label="Local do jogo">
-        <label><input type="radio" name="local" value="casa" checked><span>Casa</span></label>
-        <label><input type="radio" name="local" value="fora"><span>Fora</span></label>
-        <label><input type="radio" name="local" value="neutro"><span>Neutro</span></label>
-      </div>
-
-      <div class="marcador-form">
-        <div class="lado">
-          <span id="rotulo-nossa" class="lado-nome">Nossa equipa</span>
-          <label class="campo"><span>Golos</span><input id="jogo-golos-nossos" type="number" min="0" max="99" value="0" inputmode="numeric"></label>
-          <label class="campo"><span>Expulsos</span><input id="jogo-exp-nossos" type="number" min="0" max="11" value="0" inputmode="numeric"></label>
+        <div class="cores">
+          <label class="campo cor">
+            <span>Cor principal adversário</span>
+            <input id="jogo-cor1" type="color" value="#888888">
+          </label>
+          <label class="campo cor">
+            <span>Cor secundária adversário</span>
+            <input id="jogo-cor2" type="color" value="#ffffff">
+          </label>
         </div>
-        <div class="lado">
-          <span id="rotulo-adv" class="lado-nome">Adversário</span>
-          <label class="campo"><span>Golos</span><input id="jogo-golos-adv" type="number" min="0" max="99" value="0" inputmode="numeric"></label>
-          <label class="campo"><span>Expulsos</span><input id="jogo-exp-adv" type="number" min="0" max="11" value="0" inputmode="numeric"></label>
+
+        <span class="rotulo">Local</span>
+        <div class="segmentado" role="radiogroup" aria-label="Local do jogo">
+          <label><input type="radio" name="local" value="casa" checked><span>Casa</span></label>
+          <label><input type="radio" name="local" value="fora"><span>Fora</span></label>
+          <label><input type="radio" name="local" value="neutro"><span>Neutro</span></label>
         </div>
-      </div>
 
-      <div id="bloco-penaltis" class="bloco-penaltis">
-        <label class="checkbox">
-          <input id="jogo-com-penaltis" type="checkbox">
-          <span>Decidido nos penáltis</span>
-        </label>
-        <div id="campos-penaltis" class="marcador-form" hidden>
-          <label class="campo"><span>Penáltis nossos</span><input id="jogo-pen-nossos" type="number" min="0" max="99" value="0" inputmode="numeric"></label>
-          <label class="campo"><span>Penáltis adversário</span><input id="jogo-pen-adv" type="number" min="0" max="99" value="0" inputmode="numeric"></label>
+        <!-- Só no modo simples -->
+        <div id="parte-simples">
+          <div class="marcador-form">
+            <div class="lado">
+              <span id="rotulo-nossa" class="lado-nome">Nossa equipa</span>
+              <label class="campo"><span>Golos</span><input id="jogo-golos-nossos" type="number" min="0" max="30" value="0" inputmode="numeric"></label>
+              <label class="campo"><span>Expulsos</span><input id="jogo-exp-nossos" type="number" min="0" max="11" value="0" inputmode="numeric"></label>
+            </div>
+            <div class="lado">
+              <span id="rotulo-adv" class="lado-nome">Adversário</span>
+              <label class="campo"><span>Golos</span><input id="jogo-golos-adv" type="number" min="0" max="30" value="0" inputmode="numeric"></label>
+              <label class="campo"><span>Expulsos</span><input id="jogo-exp-adv" type="number" min="0" max="11" value="0" inputmode="numeric"></label>
+            </div>
+          </div>
+
+          <div id="detalhe-nossos" class="detalhe-nossos"></div>
+
+          <div id="bloco-penaltis" class="bloco-penaltis">
+            <label class="checkbox">
+              <input id="jogo-com-penaltis" type="checkbox">
+              <span>Decidido nos penáltis</span>
+            </label>
+            <div id="campos-penaltis" class="marcador-form" hidden>
+              <label class="campo"><span>Penáltis nossos</span><input id="jogo-pen-nossos" type="number" min="0" max="99" value="0" inputmode="numeric"></label>
+              <label class="campo"><span>Penáltis adversário</span><input id="jogo-pen-adv" type="number" min="0" max="99" value="0" inputmode="numeric"></label>
+            </div>
+          </div>
+
+          <div class="preview-cartao">
+            <span class="rotulo">Pré-visualização</span>
+            <ol id="preview-jogo" class="lista-jogos"></ol>
+          </div>
         </div>
-      </div>
 
-      <p id="erro-jogo" class="erro" hidden></p>
+        <!-- Só no modo in depth -->
+        <div id="parte-detalhada" hidden>
+          <label class="campo curto">
+            <span>Duração de cada parte (minutos)</span>
+            <input id="jogo-duracao" type="number" min="5" max="60" value="45" inputmode="numeric">
+          </label>
+          <div class="titulo-titulares">
+            <span class="rotulo">11 titular</span>
+            <span id="contagem-titulares" class="contagem"></span>
+          </div>
+          <p id="sem-plantel-titulares" class="nota" hidden>O plantel está vazio. Podes começar o jogo na mesma; os eventos ficam sem jogador.</p>
+          <ul id="lista-titulares" class="lista-titulares"></ul>
+        </div>
 
-      <div class="preview-cartao">
-        <span class="rotulo">Pré-visualização</span>
-        <ol id="preview-jogo" class="lista-jogos"></ol>
-      </div>
+        <p id="erro-jogo" class="erro" hidden></p>
 
-      <div class="acoes">
-        <button type="button" id="btn-cancelar-jogo" class="btn secundario">Cancelar</button>
-        <button type="submit" id="btn-guardar-jogo" class="btn primario">Guardar jogo</button>
+        <div class="acoes">
+          <button type="button" id="btn-voltar-modo" class="btn secundario">Voltar</button>
+          <button type="button" id="btn-cancelar-jogo" class="btn secundario">Cancelar</button>
+          <button type="submit" id="btn-guardar-jogo" class="btn primario">Guardar jogo</button>
+        </div>
       </div>
     </form>
   </dialog>
