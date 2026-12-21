@@ -1114,6 +1114,20 @@ body.sem-scroll .separador { padding: 8px 12px; font-size: 12px; }
   border-color: #111;
 }
 
+/* Jogador destacado (clique direito ou toque longo) */
+.iman.destacado .disco {
+  box-shadow:
+    0 0 0 calc(var(--iman) * 0.1) #0b1714,
+    0 0 0 calc(var(--iman) * 0.2) #facc15,
+    0 0 calc(var(--iman) * 0.9) calc(var(--iman) * 0.15) rgba(250, 204, 21, 0.65);
+  animation: pulsar 1.6s ease-in-out infinite;
+}
+.iman.destacado .rotulo-iman { color: #facc15; }
+@keyframes pulsar {
+  50% { box-shadow: 0 0 0 calc(var(--iman) * 0.1) #0b1714, 0 0 0 calc(var(--iman) * 0.28) #facc15, 0 0 calc(var(--iman) * 1.3) calc(var(--iman) * 0.25) rgba(250, 204, 21, 0.5); }
+}
+@media (prefers-reduced-motion: reduce) { .iman.destacado .disco { animation: none; } }
+
 .rotulo-iman {
   position: absolute;
   left: 50%;

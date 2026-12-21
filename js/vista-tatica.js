@@ -138,6 +138,7 @@ function estadoNovo() {
     gr: null,
     grAdv: null,
     desenhos: [],
+    destaques: [],
   };
 }
 
@@ -216,7 +217,7 @@ function desenhar() {
     const e = el(
       "div",
       {
-        class: `iman ${im.lado}${gr ? " gr" : ""}`,
+        class: `iman ${im.lado}${gr ? " gr" : ""}${estado.destaques.includes(im.id) ? " destacado" : ""}`,
         "data-id": im.id,
         role: "button",
         tabindex: "0",
@@ -317,17 +318,19 @@ for (const b of document.querySelectorAll(".cor-desenho")) {
   });
 }
 document.getElementById("tatica-limpar").addEventListener("click", () => {
-  if (!estado.desenhos.length) return;
+  if (!estado.desenhos.length && !estado.destaques.length) return;
   estado.desenhos = [];
+  estado.destaques = [];
   guardar();
   desenhar();
 });
 
 let traco = null; // desenho a ser feito agora
 
-function comecarDesenho(e) {
-  const p = doEcra(e.clientX, e.clientY);
-  const d = { id: `d${Date.now()}${Math.random().toString(36).slice(2, 5)}`, tipo: ferramenta, cor: corDesenho,
+// inicio: ponto de partida (por omissão, onde se carregou); tipo: por omissão, a ferramenta escolhida.
+function comecarDesenho(e, tipo = ferramenta, inicio = null) {
+  const p = inicio || doEcra(e.clientX, e.clientY);
+  const d = { id: `d${Date.now()}${Math.random().toString(36).slice(2, 5)}`, tipo, cor: corDesenho,
               x1: p.x, y1: p.y, x2: p.x, y2: p.y };
   const forma = formaSvg(d);
   camadaDesenhos.append(forma);
@@ -361,8 +364,42 @@ function acabarDesenho() {
 
 let arrasto = null;
 let ultimoToque = { id: null, t: 0 };
+let direito = null; // clique direito: destacar (sem arrastar) ou desenhar seta (a arrastar)
+
+// Íman que está debaixo do ponteiro (funciona mesmo com outra ferramenta escolhida).
+function imanNoPonto(clientX, clientY) {
+  for (const e of [...quadro.querySelectorAll(".iman:not(.bola-tatica)")].reverse()) {
+    const r = e.getBoundingClientRect();
+    if (Math.hypot(clientX - (r.left + r.width / 2), clientY - (r.top + r.height / 2)) <= r.width / 2 + 2) return e;
+  }
+  return null;
+}
+
+function apagarUltimoDesenho() {
+  const ultimo = estado.desenhos.pop();
+  if (!ultimo) return;
+  camadaDesenhos.querySelector(`[data-id="${ultimo.id}"]`)?.remove();
+  guardar();
+}
+
+function alternarDestaque(id) {
+  const i = estado.destaques.indexOf(id);
+  if (i >= 0) estado.destaques.splice(i, 1);
+  else estado.destaques.push(id);
+  quadro.querySelector(`.iman[data-id="${id}"]`)?.classList.toggle("destacado", i < 0);
+  guardar();
+}
+
+quadro.addEventListener("contextmenu", (e) => e.preventDefault());
 
 quadro.addEventListener("pointerdown", (e) => {
+  if (e.button === 2) {
+    e.preventDefault();
+    const alvo = imanNoPonto(e.clientX, e.clientY);
+    quadro.setPointerCapture(e.pointerId);
+    direito = { id: alvo?.dataset.id || null, x0: e.clientX, y0: e.clientY };
+    return;
+  }
   if (e.button > 0) return;
   if (ferramenta === "borracha") {
     const forma = e.target.closest(".desenho");
@@ -383,11 +420,30 @@ quadro.addEventListener("pointerdown", (e) => {
   e.preventDefault();
   alvo.setPointerCapture(e.pointerId);
   alvo.classList.add("a-mover");
-  arrasto = { alvo, id: alvo.dataset.id, x0: e.clientX, y0: e.clientY, moveu: false };
+  arrasto = { alvo, id: alvo.dataset.id, x0: e.clientX, y0: e.clientY, moveu: false, destacou: false };
+  // No telemóvel não há clique direito: carregar sem mexer durante meio segundo destaca o jogador.
+  if (e.pointerType !== "mouse" && arrasto.id !== "bola") {
+    const atual = arrasto;
+    atual.temporizador = setTimeout(() => {
+      if (arrasto !== atual || atual.moveu) return;
+      atual.destacou = true;
+      alternarDestaque(atual.id);
+    }, 500);
+  }
 });
 
 quadro.addEventListener("pointermove", (e) => {
   if (traco) return continuarDesenho(e);
+  if (direito) {
+    if (Math.hypot(e.clientX - direito.x0, e.clientY - direito.y0) > 5) {
+      // Começa uma seta: a partir do centro do jogador, se o clique foi num jogador.
+      const inicio = direito.id ? { ...estado.pos[direito.id] } : doEcra(direito.x0, direito.y0);
+      direito = null;
+      comecarDesenho(e, "seta", inicio);
+      continuarDesenho(e);
+    }
+    return;
+  }
   if (!arrasto) return;
   if (Math.hypot(e.clientX - arrasto.x0, e.clientY - arrasto.y0) > 3) arrasto.moveu = true;
   if (!arrasto.moveu) return;
@@ -399,14 +455,24 @@ quadro.addEventListener("pointermove", (e) => {
 
 function largar() {
   if (traco) return acabarDesenho();
+  if (direito) {
+    // Clique direito sem arrastar: num jogador destaca-o (ou tira o destaque);
+    // num sítio vazio apaga o último desenho.
+    if (direito.id) alternarDestaque(direito.id);
+    else apagarUltimoDesenho();
+    direito = null;
+    return;
+  }
   if (!arrasto) return;
-  const { alvo, id, moveu } = arrasto;
+  const { alvo, id, moveu, destacou } = arrasto;
+  clearTimeout(arrasto.temporizador);
   alvo.classList.remove("a-mover");
   arrasto = null;
   if (moveu) {
     guardar();
     return;
   }
+  if (destacou) return;
   // Duplo toque (ou duplo clique) num íman sem jogador: dar-lhe um nome.
   const agora = Date.now();
   if (ultimoToque.id === id && agora - ultimoToque.t < 350) {
@@ -453,12 +519,12 @@ function renomear(id) {
   quadro.querySelector(`[data-id="${id}"]`)?.focus();
 }
 
-let temporizador = null;
+// Grava logo cada alteração, uma de cada vez (por ordem), para não se perder nada ao sair da página.
+let filaGravacao = Promise.resolve();
 function guardar() {
-  clearTimeout(temporizador);
   const team_id = equipa.team_id;
   const copia = JSON.parse(JSON.stringify(estado));
-  temporizador = setTimeout(() => guardarQuadro(team_id, copia).catch(console.error), 300);
+  filaGravacao = filaGravacao.then(() => guardarQuadro(team_id, copia)).catch(console.error);
 }
 
 // ---------- Controlos ----------
@@ -527,6 +593,7 @@ export async function mostrarTatica(eq) {
   estado = obterQuadro(equipa.team_id) || estadoNovo();
   estado.desenhos ||= [];
   const ids = new Set(imanes.map((i) => i.id));
+  estado.destaques = (estado.destaques || []).filter((id) => ids.has(id));
   // Esquece ímanes que já não existem (ex.: jogador apagado).
   for (const id of Object.keys(estado.pos)) if (!ids.has(id)) delete estado.pos[id];
 
