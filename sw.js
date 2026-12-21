@@ -1,0 +1,46 @@
+// Service worker: guarda os ficheiros da app em cache para funcionar sem internet.
+// Sempre que mudares algum ficheiro da app, aumenta o número da versão.
+const VERSAO = "futtrack-v1";
+
+const FICHEIROS = [
+  "./",
+  "index.html",
+  "css/styles.css",
+  "js/app.js",
+  "js/db.js",
+  "vendor/sql-wasm.js",
+  "vendor/sql-wasm.wasm",
+  "manifest.webmanifest",
+  "icons/icon-192.png",
+  "icons/icon-512.png",
+];
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(FICHEIROS)));
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (e) => {
+  e.waitUntil(
+    caches
+      .keys()
+      .then((chaves) => Promise.all(chaves.filter((k) => k !== VERSAO).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+// Rede primeiro (para receber atualizações); se não houver internet, usa a cache.
+self.addEventListener("fetch", (e) => {
+  if (e.request.method !== "GET") return;
+  e.respondWith(
+    fetch(e.request)
+      .then((resp) => {
+        if (resp.ok && new URL(e.request.url).origin === location.origin) {
+          const copia = resp.clone();
+          caches.open(VERSAO).then((c) => c.put(e.request, copia));
+        }
+        return resp;
+      })
+      .catch(() => caches.match(e.request, { ignoreSearch: true }))
+  );
+});
