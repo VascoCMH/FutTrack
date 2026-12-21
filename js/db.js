@@ -202,6 +202,30 @@ const MIGRACOES = [
       ALTER TABLE eventos ADD COLUMN pos_y REAL;  -- largura: 0 = esquerda, 100 = direita
     `);
   },
+  // 4: remates com resultado: 'baliza' (à baliza) ou 'fora'. Os remates antigos ficam sem resultado.
+  // O CHECK de resultado não se pode alterar em SQLite, por isso a tabela eventos é refeita.
+  () => {
+    db.run(`
+      CREATE TABLE eventos_novo (
+        id_evento      INTEGER PRIMARY KEY AUTOINCREMENT,
+        id_jogo        INTEGER NOT NULL REFERENCES games(game_id) ON DELETE CASCADE,
+        tipo           TEXT    NOT NULL CHECK (tipo IN (${lista(TIPOS_EVENTO)})),
+        equipa         TEXT    CHECK (equipa IN ('nossa', 'adversario')),
+        participante1  INTEGER REFERENCES jogadores(id_jogador) ON DELETE SET NULL,
+        participante2  INTEGER REFERENCES jogadores(id_jogador) ON DELETE SET NULL,
+        posicao        TEXT,
+        minuto         INTEGER,
+        minuto_extra   INTEGER,
+        resultado      TEXT    CHECK (resultado IN ('golo', 'falhado', 'defendido', 'baliza', 'fora')),  -- penáltis e remates
+        pos_x          REAL,
+        pos_y          REAL
+      );
+      INSERT INTO eventos_novo SELECT id_evento, id_jogo, tipo, equipa, participante1, participante2, posicao, minuto, minuto_extra, resultado, pos_x, pos_y FROM eventos;
+      DROP TABLE eventos;
+      ALTER TABLE eventos_novo RENAME TO eventos;
+      CREATE INDEX IF NOT EXISTS idx_eventos_jogo ON eventos (id_jogo, minuto, minuto_extra, id_evento);
+    `);
+  },
 ];
 
 function migrar() {

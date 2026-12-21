@@ -12,7 +12,7 @@ import {
 } from "./db.js";
 import { el, corTexto, formatarData } from "./util.js";
 import { nomeMostrado } from "./vista-plantel.js";
-import { TIPOS, iconeEvento, textoMinuto, lerMinuto, equipaDoGolo, RESULTADOS_PENALTI } from "./eventos.js";
+import { TIPOS, iconeEvento, textoMinuto, lerMinuto, equipaDoGolo, RESULTADOS_PENALTI, RESULTADOS_REMATE, eRemate, eRemateBaliza } from "./eventos.js";
 import { campoOnze, lugaresTitulares } from "./campo-onze.js";
 
 let jogo = null;
@@ -309,9 +309,9 @@ function desenharOnze() {
 // ---------- Marcador ----------
 
 // Cada lado do marcador: emblema e nome junto ao resultado, marcadores por fora.
-function ladoPlacar(nome, cor1, cor2, marcadores, alinhamento) {
+function ladoPlacar(nome, cor1, cor2, alinhamento) {
   return [
-    el("ul", { class: `marcadores ${alinhamento}` }, ...marcadores.map((t) => el("li", {}, t))),
+    el("span", { class: `margem-placar ${alinhamento}` }),
     el(
       "div",
       { class: `lado-placar ${alinhamento}` },
@@ -319,28 +319,6 @@ function ladoPlacar(nome, cor1, cor2, marcadores, alinhamento) {
       el("span", { class: "nome-placar" }, nome)
     ),
   ];
-}
-
-// "Nome 23', 67'" para cada jogador que marcou pela equipa.
-function listaMarcadores(lado) {
-  const porNome = new Map();
-  for (const ev of eventos) {
-    if (equipaDoGolo(ev) !== lado) continue;
-    let nome;
-    if (ev.tipo === "autogolo") nome = ev.equipa === "nossa" ? `${nomeJogador(ev.participante1) || "?"} (p.b.)` : "Autogolo";
-    else nome = lado === "nossa" ? nomeJogador(ev.participante1) : null;
-    if (!nome) nome = "Golo";
-    let min = textoMinuto(ev);
-    if (ev.tipo === "penalti") min = `${min}${min ? " " : ""}(pen.)`;
-    if (!porNome.has(nome)) porNome.set(nome, []);
-    if (min) porNome.get(nome).push(min);
-    else porNome.get(nome).push(null);
-  }
-  return [...porNome.entries()].map(([nome, mins]) => {
-    const com = mins.filter(Boolean);
-    const sem = mins.length - com.length;
-    return `${nome}${com.length ? " " + com.join(", ") : ""}${sem > (com.length ? 0 : 1) ? ` ×${sem}` : ""}`;
-  });
 }
 
 function desenharPlacar() {
@@ -352,8 +330,8 @@ function desenharPlacar() {
   cabecalho.style.setProperty("--texto-esq", corTexto(esq.cor1));
   cabecalho.style.setProperty("--texto-dir", corTexto(dir.cor1));
   cabecalho.classList.toggle("terminado", !ao_vivo());
-  const [marcEsq, ladoEsq] = ladoPlacar(esq.nome, esq.cor1, esq.cor2, listaMarcadores(esq.lado), "esq");
-  const [marcDir, ladoDir] = ladoPlacar(dir.nome, dir.cor1, dir.cor2, listaMarcadores(dir.lado), "dir");
+  const [marcEsq, ladoEsq] = ladoPlacar(esq.nome, esq.cor1, esq.cor2, "esq");
+  const [marcDir, ladoDir] = ladoPlacar(dir.nome, dir.cor1, dir.cor2, "dir");
   placar.replaceChildren(
     marcEsq,
     ladoEsq,
@@ -379,7 +357,8 @@ function desenharEstatisticas() {
   const conta = (lado, f) => eventos.filter((ev) => ev.equipa === lado && f(ev)).length;
   const linhas = [
     ["Golos", (l) => (l === "nossa" ? jogo.golos_nossos : jogo.golos_adversario)],
-    ["Remates", (l) => conta(l, (ev) => ev.tipo === "remate" || ev.tipo === "golo" || ev.tipo === "penalti")],
+    ["Remates", (l) => conta(l, eRemate)],
+    ["Remates à baliza", (l) => conta(l, eRemateBaliza)],
     ["Penáltis", (l) => conta(l, (ev) => ev.tipo === "penalti")],
     ["Cantos", (l) => conta(l, (ev) => ev.tipo === "canto")],
     ["Faltas", (l) => conta(l, (ev) => ev.tipo === "falta")],
@@ -449,6 +428,10 @@ function textoEvento(ev) {
         p2 ? sec(nossa ? `sofrido por ${p2}` : `cometido por ${p2}`) : null,
       ];
     }
+    case "remate": {
+      const onde = ev.resultado === "baliza" ? " à baliza" : ev.resultado === "fora" ? " para fora" : "";
+      return [p1 ? `Remate${onde} · ${p1}` : `Remate${onde} · ${nomeEquipa}`];
+    }
     case "intervalo":
     case "fim_jogo":
       return [el("strong", {}, TIPOS[ev.tipo].nome)];
@@ -462,11 +445,11 @@ function textoEvento(ev) {
 function desenharCronologia() {
   let lista = eventos.filter((ev) => ev.tipo !== "titular" && ev.tipo !== "suplente");
   // Depois do jogo, a cronologia mostra só o essencial: golos, penáltis e cartões.
-  if (!ao_vivo()) lista = lista.filter((ev) => ["golo", "autogolo", "penalti", "amarelo", "encarnado"].includes(ev.tipo));
+  if (!ao_vivo()) lista = lista.filter((ev) => ["golo", "autogolo", "penalti", "amarelo", "encarnado", "substituicao", "intervalo", "fim_jogo"].includes(ev.tipo));
   // Ao vivo, o evento mais recente aparece em cima.
   if (ao_vivo()) lista = [...lista].reverse();
   estadoCronologia.hidden = lista.length > 0;
-  estadoCronologia.textContent = ao_vivo() ? "Ainda não há eventos. Usa os botões acima para registar." : "Sem golos, penáltis nem cartões.";
+  estadoCronologia.textContent = ao_vivo() ? "Ainda não há eventos. Usa os botões acima para registar." : "Sem eventos registados.";
   cronologia.style.setProperty("--cor-nossa", equipa.cor_principal);
   cronologia.style.setProperty("--cor-adv", jogo.cor_principal_adversario);
   cronologia.replaceChildren(
@@ -529,9 +512,16 @@ function passosEvento(tipo, lado) {
     pergunta: "Como acabou o penálti?",
     textos: Object.entries(RESULTADOS_PENALTI).map(([valor, texto]) => ({ valor, texto })),
   };
+  // Remate: primeiro se foi à baliza ou para fora.
+  const alvo = {
+    campo: "resultado",
+    pergunta: "O remate foi à baliza?",
+    textos: Object.entries(RESULTADOS_REMATE).map(([valor, texto]) => ({ valor, texto })),
+  };
   if (lado === "adversario") {
     if (tipo === "falta") return [{ campo: "participante2", pergunta: "Quem sofreu a falta?", opcoes: emCampoJ, saltar: "Não sei" }];
     if (tipo === "penalti") return [resultado, { campo: "participante2", pergunta: "Quem cometeu o penálti?", opcoes: emCampoJ, saltar: "Não sei" }];
+    if (tipo === "remate") return [alvo];
     return [];
   }
   const p = (pergunta, opcoes, saltar = "Não sei", campo = "participante1") => ({ campo, pergunta, opcoes, saltar });
@@ -541,7 +531,7 @@ function passosEvento(tipo, lado) {
     case "autogolo":
       return [p("Quem marcou na própria baliza?", emCampoJ)];
     case "remate":
-      return [p("Quem rematou?", emCampoJ)];
+      return [alvo, p("Quem rematou?", emCampoJ)];
     case "canto":
       return [p("Quem marcou o canto?", emCampoJ)];
     case "falta":

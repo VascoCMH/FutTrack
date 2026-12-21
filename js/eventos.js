@@ -47,3 +47,17 @@ export function equipaDoGolo(ev) {
 }
 
 export const RESULTADOS_PENALTI = { golo: "Golo", falhado: "Falhado (fora)", defendido: "Defendido" };
+export const RESULTADOS_REMATE = { baliza: "À baliza", fora: "Para fora" };
+
+// Remates à baliza: os remates com resultado "baliza", os golos e os penáltis marcados ou defendidos.
+// Um remate à baliza é sempre um remate, mas nem todos os remates vão à baliza.
+export function eRemate(ev) {
+  return ev.tipo === "remate" || ev.tipo === "golo" || ev.tipo === "penalti";
+}
+export function eRemateBaliza(ev) {
+  return (
+    (ev.tipo === "remate" && ev.resultado === "baliza") ||
+    ev.tipo === "golo" ||
+    (ev.tipo === "penalti" && (ev.resultado === "golo" || ev.resultado === "defendido"))
+  );
+}

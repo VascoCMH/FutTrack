@@ -12,6 +12,7 @@ function vazio() {
     golosPenalti: 0,
     assistencias: 0,
     remates: 0,
+    rematesBaliza: 0, // inclui golos e penáltis marcados ou defendidos
     penaltisBatidos: 0,
     penaltisSofridos: 0,
     penaltisCometidos: 0,
@@ -54,18 +55,24 @@ export function estatisticasJogadores(eventos) {
           case "suplente": if (p1 != null) suplentes.add(p1); break;
           case "substituicao": if (p2 != null) entraram.add(p2); break;
           case "golo":
-            if (de(p1)) { de(p1).golos++; de(p1).remates++; }
+            if (de(p1)) { de(p1).golos++; de(p1).remates++; de(p1).rematesBaliza++; }
             if (de(p2)) de(p2).assistencias++;
             break;
           case "penalti":
             if (de(p1)) {
               de(p1).penaltisBatidos++;
               de(p1).remates++;
+              if (ev.resultado === "golo" || ev.resultado === "defendido") de(p1).rematesBaliza++;
               if (ev.resultado === "golo") { de(p1).golos++; de(p1).golosPenalti++; }
             }
             if (de(p2)) de(p2).penaltisSofridos++;
             break;
-          case "remate": if (de(p1)) de(p1).remates++; break;
+          case "remate":
+            if (de(p1)) {
+              de(p1).remates++;
+              if (ev.resultado === "baliza") de(p1).rematesBaliza++;
+            }
+            break;
           case "falta": if (de(p1)) de(p1).faltasCometidas++; break;
           case "canto": if (de(p1)) de(p1).cantos++; break;
           case "amarelo": if (de(p1)) de(p1).amarelos++; break;

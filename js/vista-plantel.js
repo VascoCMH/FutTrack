@@ -250,6 +250,7 @@ function blocoEstatisticas(e) {
         ["Assistências", e.assistencias],
         ["Minutos por golo", e.golos && e.minutos ? Math.round(e.minutos / e.golos) : "—"],
         ["Remates", e.remates],
+        ["Remates à baliza", e.rematesBaliza],
         ["Golos por remate", pct(e.golos, e.remates)],
         ["Penáltis marcados", e.penaltisBatidos ? `${e.golosPenalti} de ${e.penaltisBatidos}` : "—"],
         ["Cantos marcados", e.cantos],
