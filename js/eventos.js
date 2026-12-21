@@ -12,7 +12,9 @@ export const TIPOS = {
   substituicao: { nome: "Substituição", icone: "⇄" },
   intervalo: { nome: "Intervalo", icone: "½" },
   fim_jogo: { nome: "Fim de jogo", icone: "🏁" },
+  penalti: { nome: "Penálti", icone: "🥅" },
   titular: { nome: "Titular", icone: "" },
+  suplente: { nome: "Suplente", icone: "" },
 };
 
 // Ícone de um evento: os cartões são desenhados, os outros são texto.
@@ -36,9 +38,12 @@ export function lerMinuto(texto) {
   return { minuto: Number(m[1]), minuto_extra: m[2] ? Number(m[2]) : null };
 }
 
-// Equipa que beneficia do evento no marcador: um autogolo conta para o outro lado.
+// Equipa que beneficia do evento no marcador: um autogolo conta para o outro lado; um penálti só se for golo.
 export function equipaDoGolo(ev) {
   if (ev.tipo === "golo") return ev.equipa;
+  if (ev.tipo === "penalti") return ev.resultado === "golo" ? ev.equipa : null;
   if (ev.tipo === "autogolo") return ev.equipa === "nossa" ? "adversario" : "nossa";
   return null;
 }
+
+export const RESULTADOS_PENALTI = { golo: "Golo", falhado: "Falhado (fora)", defendido: "Defendido" };

@@ -129,10 +129,13 @@ export async function iniciarBaseDados() {
 
 // ---------- Migrações (alterações à estrutura de bases de dados já existentes) ----------
 
-const TIPOS_EVENTO = [
+// Tipos da versão 1 (não mudar: é a estrutura que a migração 1 cria).
+const TIPOS_V1 = [
   "titular", "golo", "autogolo", "falta", "substituicao", "canto",
   "remate", "amarelo", "encarnado", "intervalo", "fim_jogo",
 ];
+const TIPOS_EVENTO = [...TIPOS_V1, "suplente", "penalti"];
+const lista = (tipos) => tipos.map((t) => `'${t}'`).join(", ");
 
 const MIGRACOES = [
   // 1: tabela eventos e jogos "in depth" (ao vivo com cronómetro).
@@ -146,7 +149,7 @@ const MIGRACOES = [
       CREATE TABLE IF NOT EXISTS eventos (
         id_evento      INTEGER PRIMARY KEY AUTOINCREMENT,
         id_jogo        INTEGER NOT NULL REFERENCES games(game_id) ON DELETE CASCADE,
-        tipo           TEXT    NOT NULL CHECK (tipo IN (${TIPOS_EVENTO.map((t) => `'${t}'`).join(", ")})),
+        tipo           TEXT    NOT NULL CHECK (tipo IN (${lista(TIPOS_V1)})),
         equipa         TEXT    CHECK (equipa IN ('nossa', 'adversario')),   -- NULL no intervalo e fim de jogo
         participante1  INTEGER REFERENCES jogadores(id_jogador) ON DELETE SET NULL,
         participante2  INTEGER REFERENCES jogadores(id_jogador) ON DELETE SET NULL,
@@ -166,6 +169,31 @@ const MIGRACOES = [
       repetir(g.expulsos_nossos, "encarnado", "nossa");
       repetir(g.expulsos_adversario, "encarnado", "adversario");
     }
+  },
+  // 2: penáltis (com resultado), suplentes convocados e formação do onze.
+  // O CHECK do tipo não se pode alterar em SQLite, por isso a tabela eventos é refeita.
+  () => {
+    db.run(`
+      ALTER TABLE games ADD COLUMN formacao TEXT;
+
+      CREATE TABLE eventos_novo (
+        id_evento      INTEGER PRIMARY KEY AUTOINCREMENT,
+        id_jogo        INTEGER NOT NULL REFERENCES games(game_id) ON DELETE CASCADE,
+        tipo           TEXT    NOT NULL CHECK (tipo IN (${lista(TIPOS_EVENTO)})),
+        equipa         TEXT    CHECK (equipa IN ('nossa', 'adversario')),
+        participante1  INTEGER REFERENCES jogadores(id_jogador) ON DELETE SET NULL,
+        participante2  INTEGER REFERENCES jogadores(id_jogador) ON DELETE SET NULL,
+        posicao        TEXT,
+        minuto         INTEGER,
+        minuto_extra   INTEGER,
+        resultado      TEXT    CHECK (resultado IN ('golo', 'falhado', 'defendido'))  -- só nos penáltis
+      );
+      INSERT INTO eventos_novo (id_evento, id_jogo, tipo, equipa, participante1, participante2, posicao, minuto, minuto_extra)
+        SELECT id_evento, id_jogo, tipo, equipa, participante1, participante2, posicao, minuto, minuto_extra FROM eventos;
+      DROP TABLE eventos;
+      ALTER TABLE eventos_novo RENAME TO eventos;
+      CREATE INDEX IF NOT EXISTS idx_eventos_jogo ON eventos (id_jogo, minuto, minuto_extra, id_evento);
+    `);
   },
 ];
 
@@ -255,14 +283,15 @@ function inserirJogo(jogo) {
        team_id, data, competicao, nome_adversario,
        cor_principal_adversario, cor_secundaria_adversario, local,
        golos_nossos, golos_adversario, expulsos_nossos, expulsos_adversario,
-       penaltis_nossos, penaltis_adversario, modo, estado, duracao_parte, relogio)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, ?, ?, ?, ?, ?, ?)`,
+       penaltis_nossos, penaltis_adversario, modo, estado, duracao_parte, relogio, formacao)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, ?, ?, ?, ?, ?, ?, ?)`,
     [
       jogo.team_id, jogo.data, jogo.competicao, jogo.nome_adversario,
       jogo.cor_principal_adversario, jogo.cor_secundaria_adversario, jogo.local,
       jogo.penaltis_nossos ?? null, jogo.penaltis_adversario ?? null,
       jogo.modo || "simples", jogo.estado || "terminado", jogo.duracao_parte || 45,
       jogo.relogio ? JSON.stringify(jogo.relogio) : null,
+      jogo.formacao ?? null,
     ]
   );
   return consultar("SELECT last_insert_rowid() AS id")[0].id;
@@ -270,22 +299,25 @@ function inserirJogo(jogo) {
 
 function inserirEvento(ev) {
   db.run(
-    `INSERT INTO eventos (id_jogo, tipo, equipa, participante1, participante2, posicao, minuto, minuto_extra)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO eventos (id_jogo, tipo, equipa, participante1, participante2, posicao, minuto, minuto_extra, resultado)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [ev.id_jogo, ev.tipo, ev.equipa ?? null, ev.participante1 ?? null, ev.participante2 ?? null,
-     ev.posicao ?? null, ev.minuto ?? null, ev.minuto_extra ?? null]
+     ev.posicao ?? null, ev.minuto ?? null, ev.minuto_extra ?? null, ev.resultado ?? null]
   );
   return consultar("SELECT last_insert_rowid() AS id")[0].id;
 }
 
 // Os totais da tabela games (golos e expulsões) são sempre calculados a partir dos eventos.
 function recalcularResultado(id_jogo) {
+  // Golo para a nossa equipa: golo nosso, penálti nosso marcado ou autogolo do adversário (e vice-versa).
+  const golosDe = (lado, outro) => `(SELECT COUNT(*) FROM eventos WHERE id_jogo = :id AND (
+        (tipo = 'golo' AND equipa = '${lado}') OR
+        (tipo = 'penalti' AND resultado = 'golo' AND equipa = '${lado}') OR
+        (tipo = 'autogolo' AND equipa = '${outro}')))`;
   db.run(
     `UPDATE games SET
-       golos_nossos = (SELECT COUNT(*) FROM eventos WHERE id_jogo = :id AND
-                        ((tipo = 'golo' AND equipa = 'nossa') OR (tipo = 'autogolo' AND equipa = 'adversario'))),
-       golos_adversario = (SELECT COUNT(*) FROM eventos WHERE id_jogo = :id AND
-                        ((tipo = 'golo' AND equipa = 'adversario') OR (tipo = 'autogolo' AND equipa = 'nossa'))),
+       golos_nossos = ${golosDe("nossa", "adversario")},
+       golos_adversario = ${golosDe("adversario", "nossa")},
        expulsos_nossos = (SELECT COUNT(*) FROM eventos WHERE id_jogo = :id AND tipo = 'encarnado' AND equipa = 'nossa'),
        expulsos_adversario = (SELECT COUNT(*) FROM eventos WHERE id_jogo = :id AND tipo = 'encarnado' AND equipa = 'adversario')
      WHERE game_id = :id`,
@@ -317,8 +349,8 @@ export async function criarJogo(jogo, eventos = []) {
   return id;
 }
 
-// Jogo in depth: começa com o 11 titular e o cronómetro parado no minuto 0.
-export async function criarJogoDetalhado(jogo, titulares) {
+// Jogo in depth: começa com o onze titular, os suplentes convocados e o cronómetro parado no minuto 0.
+export async function criarJogoDetalhado(jogo, titulares, suplentes = []) {
   const id = transacao(() => {
     const id = inserirJogo({
       ...jogo,
@@ -329,10 +361,24 @@ export async function criarJogoDetalhado(jogo, titulares) {
     for (const t of titulares) {
       inserirEvento({ id_jogo: id, tipo: "titular", equipa: "nossa", participante1: t.id_jogador, posicao: t.posicao, minuto: 0 });
     }
+    for (const id_jogador of suplentes) {
+      inserirEvento({ id_jogo: id, tipo: "suplente", equipa: "nossa", participante1: id_jogador, minuto: 0 });
+    }
     return id;
   });
   await guardar();
   return id;
+}
+
+// Todos os eventos dos jogos de uma equipa, com os dados do jogo (para as estatísticas dos jogadores).
+export function listarEventosEquipa(team_id) {
+  return consultar(
+    `SELECT e.*, g.modo, g.estado, g.duracao_parte
+       FROM eventos e JOIN games g ON g.game_id = e.id_jogo
+      WHERE g.team_id = ?
+      ORDER BY e.id_jogo, e.id_evento`,
+    [team_id]
+  );
 }
 
 export function listarEventos(id_jogo) {

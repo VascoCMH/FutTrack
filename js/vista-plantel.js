@@ -1,11 +1,13 @@
 // Separador "Plantel": lista de jogadores, ficha de cada jogador e formulário de novo jogador.
-import { listarJogadores, obterJogador, criarJogador, atualizarJogador, apagarJogador, obterImagem } from "./db.js";
+import { listarJogadores, obterJogador, criarJogador, atualizarJogador, apagarJogador, obterImagem, listarEventosEquipa } from "./db.js";
+import { estatisticasJogadores, estatisticasVazias } from "./estatisticas.js";
 import { el, corTexto, iniciais, UrlsImagens } from "./util.js";
 import { campoPosicoes, legendaNiveis, resumoPosicoes, nomePosicao, NIVEIS } from "./posicoes.js";
 import { ligarZonaImagem } from "./zona-imagem.js";
 
 const urls = new UrlsImagens();
 let equipa = null;
+let estatisticas = new Map(); // id_jogador -> estatísticas
 
 const lista = document.getElementById("lista-plantel");
 const estado = document.getElementById("estado-plantel");
@@ -40,6 +42,7 @@ export async function mostrarPlantel(eq) {
   equipa = eq;
   urls.libertar();
   const jogadores = listarJogadores(equipa.team_id);
+  estatisticas = estatisticasJogadores(listarEventosEquipa(equipa.team_id));
   const linhas = await Promise.all(
     jogadores.map(async (j) => {
       const url = urls.criar(await obterImagem(j.nome_foto));
@@ -52,9 +55,11 @@ export async function mostrarPlantel(eq) {
           "span",
           { class: "nomes-jogador" },
           el("span", { class: "nome-principal" }, nomeMostrado(j)),
-          j.alcunha ? el("span", { class: "nome-completo" }, j.nome_jogador) : null
+          j.alcunha ? el("span", { class: "nome-completo" }, j.nome_jogador) : null,
+          el("span", { class: "pos-telemovel" }, resumoPosicoes(j.posicoes))
         ),
-        el("span", { class: "posicoes-resumo" }, resumoPosicoes(j.posicoes))
+        el("span", { class: "posicoes-resumo" }, resumoPosicoes(j.posicoes)),
+        colunasEstatisticas(estatisticas.get(j.id_jogador) || estatisticasVazias())
       );
       botao.addEventListener("click", () => abrirFicha(j.id_jogador));
       return el("li", {}, botao);
@@ -66,7 +71,101 @@ export async function mostrarPlantel(eq) {
   estado.innerHTML = "Ainda não há jogadores no plantel.<br>Carrega no <strong>+</strong> para adicionar o primeiro.";
 }
 
+// Colunas da lista: jogos como titular (como suplente), golos, assistências, amarelos e vermelhos.
+function colunasEstatisticas(e) {
+  const zero = (n) => (n ? "" : " zero");
+  return el(
+    "span",
+    { class: "estat-plantel" },
+    el(
+      "span",
+      { class: `ep-jogos${zero(e.titular + e.suplente)}`, title: `${e.titular} como titular, ${e.suplente} como suplente` },
+      `${e.titular}`,
+      el("small", {}, ` (${e.suplente})`)
+    ),
+    el("span", { class: `ep-num${zero(e.golos)}`, title: "Golos" }, `${e.golos}`),
+    el("span", { class: `ep-num${zero(e.assistencias)}`, title: "Assistências" }, `${e.assistencias}`),
+    el("span", { class: `ep-num${zero(e.amarelos)}`, title: "Cartões amarelos" }, `${e.amarelos}`),
+    el("span", { class: `ep-num${zero(e.vermelhos)}`, title: "Cartões vermelhos" }, `${e.vermelhos}`)
+  );
+}
+
 // ---------- Ficha do jogador ----------
+
+function umaCasa(n) {
+  return Number.isInteger(n) ? `${n}` : n.toFixed(1).replace(".", ",");
+}
+
+// Estatísticas detalhadas da ficha.
+function blocoEstatisticas(e) {
+  const tiles = [
+    ["Jogos", e.jogos, `${e.titular} titular · ${e.suplente} suplente`],
+    ["Minutos", e.minutos, e.jogosComMinutos ? `${Math.round(e.minutos / e.jogosComMinutos)} por jogo` : "—"],
+    ["Golos", e.golos, e.jogos ? `${umaCasa(e.golos / e.jogos)} por jogo` : "—"],
+    ["Assistências", e.assistencias, `${e.golos + e.assistencias} golos + assist.`],
+  ];
+  const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : "—");
+  const grupos = [
+    [
+      "Jogos",
+      [
+        ["Titular", e.titular],
+        ["Entrou como suplente", e.suplente],
+        ["No banco sem jogar", e.naoUtilizado],
+        ["Minutos jogados", e.minutos],
+        ["Minutos por jogo", e.jogosComMinutos ? Math.round(e.minutos / e.jogosComMinutos) : "—"],
+      ],
+    ],
+    [
+      "Ataque",
+      [
+        ["Golos", e.golos],
+        ["Assistências", e.assistencias],
+        ["Minutos por golo", e.golos && e.minutos ? Math.round(e.minutos / e.golos) : "—"],
+        ["Remates", e.remates],
+        ["Golos por remate", pct(e.golos, e.remates)],
+        ["Penáltis marcados", e.penaltisBatidos ? `${e.golosPenalti} de ${e.penaltisBatidos}` : "—"],
+        ["Cantos marcados", e.cantos],
+      ],
+    ],
+    [
+      "Disciplina",
+      [
+        ["Faltas cometidas", e.faltasCometidas],
+        ["Faltas sofridas", e.faltasSofridas],
+        ["Penáltis sofridos", e.penaltisSofridos],
+        ["Penáltis cometidos", e.penaltisCometidos],
+        ["Amarelos", e.amarelos],
+        ["Vermelhos", e.vermelhos],
+        ["Autogolos", e.autogolos],
+      ],
+    ],
+  ];
+  return el(
+    "section",
+    { class: "estat-ficha" },
+    el(
+      "div",
+      { class: "tiles-ficha" },
+      ...tiles.map(([nome, valor, sub]) =>
+        el("div", { class: "tile-ficha" }, el("span", { class: "tile-valor" }, `${valor}`), el("span", { class: "tile-nome" }, nome), el("span", { class: "tile-sub" }, sub))
+      )
+    ),
+    el(
+      "div",
+      { class: "grupos-ficha" },
+      ...grupos.map(([titulo, linhas]) =>
+        el(
+          "div",
+          { class: "grupo-ficha" },
+          el("h3", {}, titulo),
+          el("dl", { class: "dados-ficha estat" }, ...linhas.flatMap(([nome, valor]) => [el("dt", {}, nome), el("dd", {}, `${valor}`)]))
+        )
+      )
+    ),
+    el("p", { class: "nota" }, "Minutos, remates, faltas e cantos só contam nos jogos in depth (os minutos só depois de o jogo terminar).")
+  );
+}
 
 const dialogoFicha = document.getElementById("dialogo-ficha");
 const conteudoFicha = document.getElementById("conteudo-ficha");
@@ -135,6 +234,7 @@ async function abrirFicha(id_jogador) {
         )
       )
     ),
+    blocoEstatisticas(estatisticas.get(j.id_jogador) || estatisticasVazias()),
     el(
       "div",
       { class: "corpo-ficha" },

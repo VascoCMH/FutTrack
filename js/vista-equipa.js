@@ -14,7 +14,9 @@ import { el, elementoLogo, corTexto, formatarData, hojeISO, UrlsImagens } from "
 import { mostrarPlantel } from "./vista-plantel.js";
 import { mostrarTatica } from "./vista-tatica.js";
 import { nomeMostrado } from "./vista-plantel.js";
-import { POSICOES } from "./posicoes.js";
+import { nomePosicao, NIVEIS } from "./posicoes.js";
+import { FORMACOES_JOGO, lugaresFormacao } from "./formacoes.js";
+import { campoOnze, nivelNaPosicao } from "./campo-onze.js";
 import { lerMinuto } from "./eventos.js";
 
 const urls = new UrlsImagens();
@@ -297,8 +299,15 @@ const corpoForm = document.getElementById("corpo-form-jogo");
 const parteSimples = document.getElementById("parte-simples");
 const parteDetalhada = document.getElementById("parte-detalhada");
 const detalheNossos = document.getElementById("detalhe-nossos");
-const listaTitulares = document.getElementById("lista-titulares");
-const contagemTitulares = document.getElementById("contagem-titulares");
+const passosJogo = document.getElementById("passos-jogo");
+const passoDados = document.getElementById("passo-dados");
+const passoOnze = document.getElementById("passo-onze");
+const passoSuplentes = document.getElementById("passo-suplentes");
+const selFormacao = document.getElementById("onze-formacao");
+const campoEscolha = document.getElementById("campo-escolha");
+const listaEscolha = document.getElementById("lista-escolha");
+const dicaOnze = document.getElementById("dica-onze");
+const listaSuplentes = document.getElementById("lista-suplentes");
 const blocoPenaltis = document.getElementById("bloco-penaltis");
 const camposPenaltis = document.getElementById("campos-penaltis");
 const erroJogo = document.getElementById("erro-jogo");
@@ -307,11 +316,13 @@ const btnGuardarJogo = document.getElementById("btn-guardar-jogo");
 let adversariosConhecidos = [];
 let plantel = [];
 let modo = null; // "simples" ou "detalhado"
+let passo = "dados"; // in depth: "dados", "onze" ou "suplentes"
+let lugares = []; // onze: [{ pos, x, y, jogador }]
+let lugarAtivo = null;
+let suplentesDesmarcados = new Set(); // jogadores que não vão para o banco
 // Escolhas de cada golo/expulsão, guardadas para não se perderem quando o número muda.
 let infoGolos = [];
 let infoExpulsoes = [];
-
-const MAX_TITULARES = 11;
 
 function inteiro(input, max = 99) {
   const n = parseInt(input.value, 10);
@@ -370,10 +381,15 @@ function campoMinuto(valor, rotulo) {
 function lerDetalhe() {
   detalheNossos.querySelectorAll(".linha-golo").forEach((linha, i) => {
     const [marc, assist] = linha.querySelectorAll("select");
-    infoGolos[i] = { marcador: marc.value, assistencia: assist.value, minuto: linha.querySelector("input").value };
+    infoGolos[i] = {
+      marcador: marc.value,
+      assistencia: assist.value,
+      penalti: linha.querySelector(".pen-golo input").checked,
+      minuto: linha.querySelector(".minuto-input").value,
+    };
   });
   detalheNossos.querySelectorAll(".linha-expulsao").forEach((linha, i) => {
-    infoExpulsoes[i] = { jogador: linha.querySelector("select").value, minuto: linha.querySelector("input").value };
+    infoExpulsoes[i] = { jogador: linha.querySelector("select").value, minuto: linha.querySelector(".minuto-input").value };
   });
 }
 
@@ -398,6 +414,12 @@ function desenharDetalhe() {
         el("span", { class: "icone-linha", title: `Golo ${i + 1}` }, "⚽"),
         seletorJogador(info.marcador, [["", "Marcador desconhecido"], ["autogolo", "Autogolo do adversário"]], `Marcador do golo ${i + 1}`),
         seletorJogador(info.assistencia, [["", "Sem assistência"]], `Assistência do golo ${i + 1}`),
+        el(
+          "label",
+          { class: "pen-golo", title: "Golo de penálti" },
+          el("input", { type: "checkbox", checked: !!info.penalti }),
+          el("span", {}, "Pen.")
+        ),
         campoMinuto(info.minuto, `Minuto do golo ${i + 1}`)
       )
     );
@@ -423,7 +445,11 @@ function desenharDetalhe() {
 function atualizarAssistencias() {
   detalheNossos.querySelectorAll(".linha-golo").forEach((linha) => {
     const [marc, assist] = linha.querySelectorAll("select");
-    assist.disabled = marc.value === "autogolo";
+    const pen = linha.querySelector(".pen-golo input");
+    pen.disabled = marc.value === "autogolo";
+    if (pen.disabled) pen.checked = false;
+    // Num golo de penálti não há assistência.
+    assist.disabled = marc.value === "autogolo" || pen.checked;
     if (assist.disabled) assist.value = "";
     for (const op of assist.options) op.disabled = op.value !== "" && op.value === marc.value;
     if (assist.value && assist.value === marc.value) assist.value = "";
@@ -440,6 +466,7 @@ function eventosSimples(jogo) {
     const min = lerMinuto(info.minuto);
     if (!min) throw new Error(`O minuto do golo ${i + 1} não é válido (ex.: 67 ou 45+2).`);
     if (info.marcador === "autogolo") eventos.push({ tipo: "autogolo", equipa: "adversario", ...min });
+    else if (info.penalti) eventos.push({ tipo: "penalti", resultado: "golo", equipa: "nossa", participante1: id(info.marcador), ...min });
     else eventos.push({ tipo: "golo", equipa: "nossa", participante1: id(info.marcador), participante2: id(info.assistencia), ...min });
   }
   for (let i = 0; i < jogo.golos_adversario; i++) eventos.push({ tipo: "golo", equipa: "adversario" });
@@ -453,24 +480,195 @@ function eventosSimples(jogo) {
   return eventos;
 }
 
-// ----- 11 titular (modo in depth) -----
+// ----- Onze titular no campo (modo in depth) -----
 
-function melhorPosicao(j) {
-  return j.posicoes[0]?.posicao || "";
+selFormacao.replaceChildren(
+  ...Object.entries(FORMACOES_JOGO).map(([grupo, formacoes]) =>
+    el("optgroup", { label: grupo }, ...Object.keys(formacoes).map((nome) => el("option", { value: nome }, nome)))
+  )
+);
+
+function emCampoIds() {
+  return new Set(lugares.filter((l) => l.jogador).map((l) => l.jogador.id_jogador));
 }
 
-function desenharTitulares() {
-  document.getElementById("sem-plantel-titulares").hidden = plantel.length > 0;
-  listaTitulares.replaceChildren(
-    ...plantel.map((j) => {
-      const sel = el("select", { "aria-label": `Posição de ${nomeMostrado(j)}`, disabled: true });
-      sel.append(el("option", { value: "" }, "Posição"));
-      for (const p of POSICOES) sel.append(el("option", { value: p.id }, p.id));
-      sel.value = melhorPosicao(j);
-      const caixa = el("input", { type: "checkbox", value: String(j.id_jogador) });
-      return el(
+// Muda a formação mantendo os jogadores: primeiro nos lugares com a mesma posição, depois nos que sobram.
+function aplicarFormacao(nome) {
+  const antigos = lugares.filter((l) => l.jogador);
+  lugares = lugaresFormacao(nome).map(([pos, x, y]) => ({ pos, x, y, jogador: null }));
+  const sobra = [];
+  for (const a of antigos) {
+    const l = lugares.find((l) => !l.jogador && l.pos === a.pos);
+    if (l) l.jogador = a.jogador;
+    else sobra.push(a.jogador);
+  }
+  for (const j of sobra) {
+    const l = melhorLugarLivre(j);
+    if (l) l.jogador = j;
+  }
+  lugarAtivo = null;
+}
+
+// Lugar vazio onde o jogador rende mais (ou o primeiro vazio).
+function melhorLugarLivre(j) {
+  const vazios = lugares.filter((l) => !l.jogador);
+  if (!vazios.length) return null;
+  return vazios.reduce((melhor, l) => (nivelNaPosicao(j, l.pos) > nivelNaPosicao(j, melhor.pos) ? l : melhor), vazios[0]);
+}
+
+// Preenche os lugares vazios: guarda-redes primeiro, depois cada lugar com o jogador livre que melhor joga lá.
+function preencherAutomaticamente() {
+  const usados = emCampoIds();
+  const ordem = [...lugares.keys()].sort((a, b) => (lugares[a].pos === "GR" ? -1 : 0) - (lugares[b].pos === "GR" ? -1 : 0));
+  for (const passoMin of [1, 0]) {
+    for (const i of ordem) {
+      const l = lugares[i];
+      if (l.jogador) continue;
+      let melhor = null;
+      let nivelMelhor = -1;
+      for (const j of plantel) {
+        if (usados.has(j.id_jogador)) continue;
+        // Na 2.ª volta, os guarda-redes naturais só vão para a baliza.
+        if (passoMin === 0 && l.pos !== "GR" && nivelNaPosicao(j, "GR") === 4 && j.posicoes.length === 1) continue;
+        const n = nivelNaPosicao(j, l.pos);
+        if (n >= passoMin && n > nivelMelhor) {
+          melhor = j;
+          nivelMelhor = n;
+        }
+      }
+      if (melhor) {
+        l.jogador = melhor;
+        usados.add(melhor.id_jogador);
+      }
+    }
+  }
+  lugarAtivo = null;
+  desenharOnze();
+}
+
+function clicarLugar(i) {
+  if (lugarAtivo === null) lugarAtivo = i;
+  else if (lugarAtivo === i) lugarAtivo = null;
+  else {
+    // Troca os dois lugares.
+    const a = lugares[lugarAtivo];
+    const b = lugares[i];
+    [a.jogador, b.jogador] = [b.jogador, a.jogador];
+    lugarAtivo = null;
+  }
+  desenharOnze();
+}
+
+function escolherJogador(j) {
+  if (lugarAtivo !== null) {
+    lugares[lugarAtivo].jogador = j;
+    // Passa ao lugar vazio seguinte, para escolher o onze depressa.
+    const seguinte = lugares.findIndex((l, k) => k > lugarAtivo && !l.jogador);
+    const primeiro = lugares.findIndex((l) => !l.jogador);
+    lugarAtivo = seguinte >= 0 ? seguinte : primeiro >= 0 ? primeiro : null;
+  } else {
+    const l = melhorLugarLivre(j);
+    if (!l) {
+      dicaOnze.textContent = "O onze está completo. Carrega num lugar para trocar o jogador.";
+      return;
+    }
+    l.jogador = j;
+  }
+  desenharOnze();
+}
+
+function textoNivel(n) {
+  return n ? NIVEIS[n] : "Fora de posição";
+}
+
+function desenharOnze() {
+  campoEscolha.replaceChildren(
+    campoOnze(lugares, { equipa: equipaAtual, ativo: lugarAtivo, aoClicar: clicarLugar, mostrarNivel: true })
+  );
+  const usados = emCampoIds();
+  const ativo = lugarAtivo !== null ? lugares[lugarAtivo] : null;
+  const escolhidos = usados.size;
+
+  // Dica e botão para tirar o jogador do lugar escolhido.
+  if (ativo) {
+    const filhos = [`${nomePosicao(ativo.pos)}: escolhe o jogador em baixo, ou carrega noutro lugar para trocar.`];
+    if (ativo.jogador) {
+      const tirar = el("button", { type: "button", class: "btn secundario pequeno" }, "Tirar do onze");
+      tirar.addEventListener("click", () => {
+        ativo.jogador = null;
+        desenharOnze();
+      });
+      filhos.push(" ", tirar);
+    }
+    dicaOnze.replaceChildren(...filhos);
+  } else {
+    dicaOnze.textContent = `${escolhidos}/${lugares.length} no onze. Carrega num lugar e depois no jogador, ou carrega diretamente num jogador.`;
+  }
+
+  // Jogadores livres; com um lugar escolhido, os melhores para essa posição aparecem primeiro.
+  let livres = plantel.filter((j) => !usados.has(j.id_jogador));
+  if (ativo) livres = [...livres].sort((a, b) => nivelNaPosicao(b, ativo.pos) - nivelNaPosicao(a, ativo.pos));
+  listaEscolha.replaceChildren(
+    ...livres.map((j) => {
+      const melhor = j.posicoes[0];
+      const nivel = ativo ? nivelNaPosicao(j, ativo.pos) : melhor?.nivel || 0;
+      const b = el(
+        "button",
+        { type: "button", class: "chip-jogador", title: ativo ? `${ativo.pos}: ${textoNivel(nivel)}` : "" },
+        el("span", { class: "num-chip" }, j.numero ?? "–"),
+        el("span", { class: "nome-chip" }, nomeMostrado(j)),
+        el(
+          "span",
+          { class: "pos-chip" },
+          el("span", { class: `ponto-legenda nivel-${nivel}` }),
+          ativo ? ativo.pos : j.posicoes.filter((p) => p.nivel === melhor?.nivel).map((p) => p.posicao).join(" ") || "—"
+        )
+      );
+      b.addEventListener("click", () => escolherJogador(j));
+      return b;
+    })
+  );
+  if (!plantel.length) listaEscolha.append(el("p", { class: "nota" }, "O plantel está vazio. Podes começar o jogo na mesma; os eventos ficam sem jogador."));
+  else if (!livres.length) listaEscolha.append(el("p", { class: "nota" }, "Todos os jogadores do plantel estão no onze."));
+}
+
+selFormacao.addEventListener("change", (e) => {
+  e.stopPropagation();
+  aplicarFormacao(selFormacao.value);
+  desenharOnze();
+});
+document.getElementById("btn-onze-auto").addEventListener("click", preencherAutomaticamente);
+document.getElementById("btn-onze-limpar").addEventListener("click", () => {
+  for (const l of lugares) l.jogador = null;
+  lugarAtivo = null;
+  desenharOnze();
+});
+
+function lerTitulares() {
+  return lugares.filter((l) => l.jogador).map((l) => ({ id_jogador: l.jogador.id_jogador, posicao: l.pos }));
+}
+
+// ----- Suplentes -----
+
+function naoTitulares() {
+  const usados = emCampoIds();
+  return plantel.filter((j) => !usados.has(j.id_jogador));
+}
+
+function desenharSuplentes() {
+  const lista = naoTitulares();
+  document.getElementById("sem-suplentes").hidden = lista.length > 0;
+  listaSuplentes.replaceChildren(
+    ...lista.map((j) => {
+      const caixa = el("input", { type: "checkbox", value: String(j.id_jogador), checked: !suplentesDesmarcados.has(j.id_jogador) });
+      caixa.addEventListener("change", () => {
+        if (caixa.checked) suplentesDesmarcados.delete(j.id_jogador);
+        else suplentesDesmarcados.add(j.id_jogador);
+        linha.classList.toggle("escolhido", caixa.checked);
+      });
+      const linha = el(
         "li",
-        { class: "linha-titular" },
+        { class: `linha-titular${caixa.checked ? " escolhido" : ""}` },
         el(
           "label",
           { class: "checkbox" },
@@ -478,35 +676,46 @@ function desenharTitulares() {
           el("span", { class: "num-titular" }, j.numero ?? "–"),
           el("span", { class: "nome-titular" }, nomeMostrado(j))
         ),
-        sel
+        el("span", { class: "pos-suplente" }, j.posicoes.filter((p) => p.nivel === j.posicoes[0]?.nivel).map((p) => p.posicao).join(", "))
       );
+      return linha;
     })
   );
-  atualizarTitulares();
 }
 
-function atualizarTitulares() {
-  const linhas = [...listaTitulares.querySelectorAll(".linha-titular")];
-  const escolhidos = linhas.filter((l) => l.querySelector("input").checked).length;
-  for (const l of linhas) {
-    const caixa = l.querySelector("input");
-    caixa.disabled = !caixa.checked && escolhidos >= MAX_TITULARES;
-    l.querySelector("select").disabled = !caixa.checked;
-    l.classList.toggle("escolhido", caixa.checked);
+listaSuplentes.addEventListener("change", (e) => e.stopPropagation());
+document.getElementById("btn-suplentes-todos").addEventListener("click", () => {
+  const lista = naoTitulares();
+  const todos = lista.every((j) => !suplentesDesmarcados.has(j.id_jogador));
+  for (const j of lista) {
+    if (todos) suplentesDesmarcados.add(j.id_jogador);
+    else suplentesDesmarcados.delete(j.id_jogador);
   }
-  contagemTitulares.textContent = `${escolhidos}/${MAX_TITULARES}`;
-}
-
-function lerTitulares() {
-  return [...listaTitulares.querySelectorAll(".linha-titular")]
-    .filter((l) => l.querySelector("input").checked)
-    .map((l) => ({ id_jogador: Number(l.querySelector("input").value), posicao: l.querySelector("select").value || null }));
-}
-
-listaTitulares.addEventListener("change", (e) => {
-  e.stopPropagation();
-  atualizarTitulares();
+  desenharSuplentes();
 });
+
+function lerSuplentes() {
+  return naoTitulares().filter((j) => !suplentesDesmarcados.has(j.id_jogador)).map((j) => j.id_jogador);
+}
+
+// ----- Passos do modo in depth -----
+
+function mostrarPasso(p) {
+  passo = p;
+  passoDados.hidden = p !== "dados";
+  passoOnze.hidden = p !== "onze";
+  passoSuplentes.hidden = p !== "suplentes";
+  for (const li of passosJogo.children) {
+    li.classList.toggle("atual", li.dataset.passo === p);
+    li.classList.toggle("feito", ["dados", "onze", "suplentes"].indexOf(li.dataset.passo) < ["dados", "onze", "suplentes"].indexOf(p));
+  }
+  erroJogo.hidden = true;
+  if (modo === "detalhado") btnGuardarJogo.textContent = p === "suplentes" ? "Começar jogo" : "Seguinte";
+  if (p === "onze") desenharOnze();
+  if (p === "suplentes") desenharSuplentes();
+  form.scrollTop = 0;
+  dialogo.scrollTop = 0;
+}
 
 // ----- Abrir, passos e pré-visualização -----
 
@@ -535,10 +744,10 @@ function escolherModo(m) {
   tituloJogo.textContent = simples ? "Jogo simples" : "Jogo ao vivo";
   parteSimples.hidden = !simples;
   parteDetalhada.hidden = simples;
-  btnGuardarJogo.textContent = simples ? "Guardar jogo" : "Começar jogo";
-  erroJogo.hidden = true;
+  passosJogo.hidden = simples;
+  btnGuardarJogo.textContent = simples ? "Guardar jogo" : "Seguinte";
   if (simples) desenharDetalhe();
-  else desenharTitulares();
+  mostrarPasso("dados");
   f.adversario.focus();
 }
 
@@ -566,6 +775,11 @@ function abrirFormularioJogo() {
   // A duração da parte do último jogo in depth é a sugestão (camadas jovens jogam partes mais curtas).
   const ultimoDetalhado = listarJogos(equipaAtual.team_id).find((j) => j.modo === "detalhado");
   f.duracao.value = ultimoDetalhado?.duracao_parte || 45;
+  // O onze começa com a formação do último jogo in depth.
+  lugares = [];
+  selFormacao.value = lugaresFormacao(ultimoDetalhado?.formacao) ? ultimoDetalhado.formacao : "4-3-3";
+  aplicarFormacao(selFormacao.value);
+  suplentesDesmarcados = new Set();
 
   escolherModo(null);
   atualizarFormulario();
@@ -576,7 +790,11 @@ escolhaModo.addEventListener("click", (e) => {
   const botao = e.target.closest(".opcao-modo");
   if (botao) escolherModo(botao.dataset.modo);
 });
-document.getElementById("btn-voltar-modo").addEventListener("click", () => escolherModo(null));
+document.getElementById("btn-voltar-modo").addEventListener("click", () => {
+  if (passo === "suplentes") mostrarPasso("onze");
+  else if (passo === "onze") mostrarPasso("dados");
+  else escolherModo(null);
+});
 
 // Ao escolher um adversário já conhecido, preenche as cores dele.
 f.adversario.addEventListener("input", () => {
@@ -641,12 +859,19 @@ form.addEventListener("submit", async (e) => {
     return;
   }
 
-  // In depth: o resultado começa 0-0 e vai sendo calculado a partir dos eventos.
-  const titulares = lerTitulares();
+  // In depth: dados → onze titular → suplentes → começar.
+  if (passo === "dados") return mostrarPasso("onze");
+  if (passo === "onze") return mostrarPasso("suplentes");
+
+  // O resultado começa 0-0 e vai sendo calculado a partir dos eventos.
   erroJogo.hidden = true;
   btnGuardarJogo.disabled = true;
   try {
-    const id = await criarJogoDetalhado({ ...jogo, penaltis_nossos: null, penaltis_adversario: null }, titulares);
+    const id = await criarJogoDetalhado(
+      { ...jogo, penaltis_nossos: null, penaltis_adversario: null, formacao: selFormacao.value },
+      lerTitulares(),
+      lerSuplentes()
+    );
     dialogo.close();
     location.hash = `#/jogo/${id}`;
   } catch (err) {

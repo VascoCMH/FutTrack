@@ -3,6 +3,7 @@
 // se o plantel tiver menos de 18, os restantes ímanes ficam sem nome.
 import { listarJogadores, obterQuadro, guardarQuadro } from "./db.js";
 import { el, corTexto } from "./util.js";
+import { FORMACOES } from "./formacoes.js";
 
 const IMANES_POR_EQUIPA = 18;
 
@@ -11,19 +12,7 @@ const IMANES_POR_EQUIPA = 18;
 const X_MIN = -14, X_MAX = 114, Y_MIN = -8, Y_MAX = 106;
 const M_X = 1.05, M_Y = 0.68; // metros por unidade (campo de 105 × 68 m)
 
-// Formações da nossa equipa (a atacar para a direita): [posição, x, y].
-const FORMACOES = {
-  "4-3-3": [["GR", 5, 50], ["DE", 18, 14], ["DC", 16, 38], ["DC", 16, 62], ["DD", 18, 86],
-            ["MC", 30, 30], ["MDC", 27, 50], ["MC", 30, 70], ["MOE", 42, 16], ["PL", 45, 50], ["MOD", 42, 84]],
-  "4-4-2": [["GR", 5, 50], ["DE", 18, 14], ["DC", 16, 38], ["DC", 16, 62], ["DD", 18, 86],
-            ["ME", 31, 14], ["MC", 29, 38], ["MC", 29, 62], ["MD", 31, 86], ["PL", 44, 38], ["PL", 44, 62]],
-  "4-2-3-1": [["GR", 5, 50], ["DE", 18, 14], ["DC", 16, 38], ["DC", 16, 62], ["DD", 18, 86],
-              ["MDC", 26, 38], ["MDC", 26, 62], ["MOE", 37, 16], ["MOC", 36, 50], ["MOD", 37, 84], ["PL", 45, 50]],
-  "3-5-2": [["GR", 5, 50], ["DC", 16, 28], ["DC", 15, 50], ["DC", 16, 72], ["ALE", 28, 10],
-            ["MC", 30, 36], ["MDC", 25, 50], ["MC", 30, 64], ["ALD", 28, 90], ["PL", 44, 38], ["PL", 44, 62]],
-  "5-3-2": [["GR", 5, 50], ["ALE", 20, 10], ["DC", 16, 30], ["DC", 15, 50], ["DC", 16, 70], ["ALD", 20, 90],
-            ["MC", 29, 30], ["MC", 28, 50], ["MC", 29, 70], ["PL", 44, 38], ["PL", 44, 62]],
-};
+// As formações (FORMACOES) estão em formacoes.js: [posição, x, y], com a nossa equipa a atacar para a direita.
 
 const quadro = document.getElementById("quadro");
 const selFormacao = document.getElementById("tatica-formacao");
