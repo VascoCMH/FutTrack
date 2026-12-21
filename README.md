@@ -40,7 +40,7 @@ Tabela `games` (jogos de uma equipa):
 | `estado` | `em_curso` (jogo ao vivo a decorrer) ou `terminado` |
 | `duracao_parte` | minutos de cada parte (45 por defeito) |
 | `relogio` | estado do cronómetro em JSON: parte, se está a correr e tempo decorrido |
-| `formacao` | formação do onze titular nos jogos in depth (ex.: `4-3-3`, `3-3-2`, `2-3-1`) |
+| `formacao` | já não é usada: desde a versão 3 da base de dados, cada titular guarda o sítio onde foi posto (`pos_x`, `pos_y` em `eventos`) |
 
 Tabela `eventos` (o que aconteceu em cada jogo):
 
@@ -54,11 +54,12 @@ Tabela `eventos` (o que aconteceu em cada jogo):
 | `participante2` | jogador do plantel: quem assistiu, quem entrou, quem sofreu a falta ou o penálti, ou quem cometeu o penálti do adversário |
 | `posicao` | no `titular`, a posição onde começou; na `substituicao`, a posição que o jogador que entra ocupa |
 | `minuto`, `minuto_extra` | minuto do evento; 45+2 fica `minuto` 45 e `minuto_extra` 2. Vazio quando não se sabe |
-| `resultado` | só no `penalti`: `golo`, `falhado` ou `defendido` |
+| `resultado` | no `penalti`: `golo`, `falhado` ou `defendido`; no `remate`: `baliza` ou `fora` (um remate à baliza conta também como remate; golos e penáltis marcados ou defendidos contam como remates à baliza) |
+| `pos_x`, `pos_y` | só no `titular`: sítio do campo onde o jogador foi posto (`pos_x` de 0, a nossa baliza, a 50, o meio-campo; `pos_y` de 0, a esquerda, a 100, a direita). Vem de um dos lugares fixos da grelha de escolha do onze (`LUGARES_ONZE`); a `posicao` é a desse lugar |
 
 Os jogadores do adversário não estão no plantel, por isso os eventos do adversário não têm `participante1`; na falta e no penálti do adversário, `participante2` pode ser o nosso jogador que sofreu a falta ou cometeu o penálti. Um `penalti` com `resultado` = `golo` conta como golo. Os eventos `suplente` dizem quem foi convocado para o banco; só esses aparecem nas substituições. Um `autogolo` com `equipa` = `nossa` é um golo para o adversário. Um segundo amarelo regista também um `encarnado`.
 
-As alterações à estrutura de bases de dados já existentes estão em `MIGRACOES` (em `js/db.js`) e usam `PRAGMA user_version`. Na versão 1, os golos e expulsões dos jogos antigos foram convertidos em eventos sem jogador e sem minuto. Na versão 2, a tabela `eventos` foi refeita para aceitar `penalti` e `suplente` e ganhou a coluna `resultado`, e `games` ganhou `formacao`.
+As alterações à estrutura de bases de dados já existentes estão em `MIGRACOES` (em `js/db.js`) e usam `PRAGMA user_version`. Na versão 1, os golos e expulsões dos jogos antigos foram convertidos em eventos sem jogador e sem minuto. Na versão 2, a tabela `eventos` foi refeita para aceitar `penalti` e `suplente` e ganhou a coluna `resultado`, e `games` ganhou `formacao`. Na versão 4, a tabela `eventos` foi refeita para o `resultado` aceitar também `baliza` e `fora` nos remates (os remates antigos ficam sem resultado). Na versão 3, `eventos` ganhou `pos_x` e `pos_y`: o onze deixa de ter formações predefinidas: escolhe-se um jogador e carrega-se num dos lugares da grelha (5 por linha, como no Football Manager), que ficam com a cor do nível do jogador nessa posição (cinzento se não a joga).
 
 As estatísticas dos jogadores (separador Plantel e ficha do jogador) são calculadas a partir dos eventos em `js/estatisticas.js`. Os minutos jogados só contam nos jogos in depth terminados e não incluem a compensação.
 
@@ -83,7 +84,7 @@ Tabela `jogador_posicoes` (uma linha por posição em que o jogador pode jogar):
 
 Uma posição sem linha nesta tabela quer dizer que o jogador não joga lá.
 
-Tabela `quadros_taticos`: guarda, para cada equipa (`team_id`), o estado do Tactics board em JSON (formações, posições dos ímanes, nomes dados aos ímanes sem jogador, cores do adversário, posição da bola e desenhos: setas, círculos e quadrados).
+Tabela `quadros_taticos`: guarda, para cada equipa (`team_id`), o estado do Tactics board em JSON (formações, posições dos ímanes, nomes dados aos ímanes sem jogador, cores do adversário, posição da bola e desenhos: setas, linhas, círculos e quadrados). A formação `ultimo` põe o onze do último jogo in depth nos sítios onde jogou.
 
 O ficheiro SQLite e as imagens dos logotipos são guardados no IndexedDB do browser. Os logotipos são reduzidos para 256×256 px em PNG.
 
@@ -93,14 +94,14 @@ O ficheiro SQLite e as imagens dos logotipos são guardados no IndexedDB do brow
 - `css/styles.css`: estilos
 - `js/db.js`: base de dados (SQLite + IndexedDB)
 - `js/app.js`: arranque e navegação entre ecrãs
-- `js/vista-equipas.js`: lista de equipas e criação de equipas
+- `js/vista-equipas.js`: lista de equipas, criação e edição de equipas (o lápis no cabeçalho da equipa)
 - `js/vista-equipa.js`: página da equipa, últimos jogos e registo de jogos (simples ou in depth)
-- `js/vista-jogo.js`: ecrã de um jogo: marcador, cronómetro, botões de eventos, cronologia, estatísticas e onze em campo
+- `js/vista-jogo.js`: ecrã de um jogo: marcador compacto, cronómetro, botões de eventos e três secções (onze com golos, assistências, substituições e cartões; cronologia, que depois do jogo só mostra golos, penáltis, cartões, substituições, intervalo e fim de jogo; estatísticas, com remates e remates à baliza), em separadores no telemóvel
 - `js/eventos.js`: tipos de evento, ícones e minutos (45+2)
 - `js/estatisticas.js`: estatísticas de cada jogador (jogos, minutos, golos, assistências, faltas, cartões…)
-- `js/formacoes.js`: formações de futebol de 11, 9 e 7
-- `js/campo-onze.js`: campo com os lugares do onze (escolha dos titulares e ecrã do jogo)
-- `js/vista-plantel.js`: plantel, ficha do jogador e criação de jogadores
+- `js/formacoes.js`: formações do Tactics board
+- `js/campo-onze.js`: campo com o onze (grelha de lugares para escolher os titulares e onze inicial no ecrã do jogo, com símbolos de substituição e cartões)
+- `js/vista-plantel.js`: plantel (ordenável por coluna, com destaques ao lado no computador), ficha do jogador e criação de jogadores
 - `js/vista-tatica.js`: Tactics board (ímanes que se arrastam)
 - `js/posicoes.js`: posições do campo e níveis
 - `js/zona-imagem.js`: zona para arrastar imagens (logotipos e fotos)

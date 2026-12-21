@@ -1,5 +1,5 @@
 // Ecrã inicial: lista das equipas e formulário para criar uma equipa nova.
-import { listarEquipas, criarEquipa, obterImagem } from "./db.js";
+import { listarEquipas, criarEquipa, atualizarEquipa, obterImagem } from "./db.js";
 import { elementoLogo, UrlsImagens } from "./util.js";
 import { ligarZonaImagem } from "./zona-imagem.js";
 
@@ -14,6 +14,11 @@ const campoCor2 = document.getElementById("campo-cor2");
 const previewCartao = document.getElementById("preview-cartao");
 const erroNome = document.getElementById("erro-nome");
 const btnGuardar = document.getElementById("btn-guardar");
+const tituloEquipa = document.getElementById("titulo-equipa");
+
+// Equipa a ser editada (null ao criar) e o que fazer depois de guardar.
+let aEditar = null;
+let depoisDeGuardar = null;
 
 const urls = new UrlsImagens();
 const imagem = ligarZonaImagem({
@@ -100,12 +105,32 @@ function atualizarPreviewCartao() {
 }
 
 function abrirFormulario() {
+  aEditar = null;
+  depoisDeGuardar = mostrarEquipas;
   form.reset();
   imagem.limpar();
+  tituloEquipa.textContent = "Nova equipa";
+  btnGuardar.textContent = "Criar equipa";
   erroNome.hidden = true;
   atualizarPreviewCartao();
   dialogo.showModal();
   campoNome.focus();
+}
+
+// Abre o mesmo formulário para mudar o nome, as cores e o logotipo de uma equipa.
+export async function editarEquipa(equipa, aoGuardar) {
+  aEditar = equipa;
+  depoisDeGuardar = aoGuardar;
+  form.reset();
+  campoNome.value = equipa.nome_equipa;
+  campoCor1.value = equipa.cor_principal;
+  campoCor2.value = equipa.cor_secundaria;
+  imagem.mostrar(await obterImagem(equipa.nome_imagem));
+  tituloEquipa.textContent = "Editar equipa";
+  btnGuardar.textContent = "Guardar";
+  erroNome.hidden = true;
+  atualizarPreviewCartao();
+  dialogo.showModal();
 }
 
 for (const c of [campoNome, campoCor1, campoCor2]) {
@@ -128,14 +153,16 @@ form.addEventListener("submit", async (e) => {
   }
   btnGuardar.disabled = true;
   try {
-    await criarEquipa({
+    const dados = {
       nome_equipa: nome,
       cor_principal: campoCor1.value,
       cor_secundaria: campoCor2.value,
       imagem: imagem.obter(),
-    });
+    };
+    if (aEditar) await atualizarEquipa({ ...dados, team_id: aEditar.team_id, imagemAlterada: imagem.alterada() });
+    else await criarEquipa(dados);
     dialogo.close();
-    await mostrarEquipas();
+    await depoisDeGuardar?.();
   } catch (err) {
     console.error(err);
     alert("Não foi possível guardar a equipa.");

@@ -2,7 +2,7 @@
 import { listarJogadores, obterJogador, criarJogador, atualizarJogador, apagarJogador, obterImagem, listarEventosEquipa } from "./db.js";
 import { estatisticasJogadores, estatisticasVazias } from "./estatisticas.js";
 import { el, corTexto, iniciais, UrlsImagens } from "./util.js";
-import { campoPosicoes, legendaNiveis, resumoPosicoes, nomePosicao, NIVEIS } from "./posicoes.js";
+import { campoPosicoes, legendaNiveis, resumoPosicoes, nomePosicao, NIVEIS, ORDEM } from "./posicoes.js";
 import { ligarZonaImagem } from "./zona-imagem.js";
 
 const urls = new UrlsImagens();
@@ -12,6 +12,129 @@ let estatisticas = new Map(); // id_jogador -> estatísticas
 const lista = document.getElementById("lista-plantel");
 const estado = document.getElementById("estado-plantel");
 const contagem = document.getElementById("contagem-plantel");
+const cabecalhoLista = document.getElementById("cabecalho-plantel");
+const destaques = document.getElementById("destaques-plantel");
+
+// Ordenação da lista: carregar no topo de uma coluna ordena por ela; carregar outra vez inverte.
+// desc: true se a primeira ordem da coluna é do maior para o menor.
+const COLUNAS = [
+  { id: "numero", rotulo: "Nº", titulo: "Número" },
+  { id: "foto", rotulo: "" },
+  { id: "nome", rotulo: "Jogador", titulo: "Nome" },
+  { id: "posicao", rotulo: "Posições", titulo: "Posição", classe: "cab-posicoes" },
+  { id: "jogos", rotulo: "J", titulo: "Jogos como titular (como suplente)", desc: true, estat: "ep-jogos" },
+  { id: "golos", rotulo: "G", titulo: "Golos", desc: true, estat: "ep-num" },
+  { id: "assistencias", rotulo: "A", titulo: "Assistências", desc: true, estat: "ep-num" },
+  { id: "amarelos", cartao: "amarelo", titulo: "Cartões amarelos", desc: true, estat: "ep-num" },
+  { id: "vermelhos", cartao: "encarnado", titulo: "Cartões vermelhos", desc: true, estat: "ep-num" },
+];
+let ordem = { coluna: "numero", inverso: false };
+let linhasJogadores = []; // [{ jogador, est, li }]
+
+function melhorPosicao(j) {
+  if (!j.posicoes.length) return 99;
+  const melhor = Math.max(...j.posicoes.map((p) => p.nivel));
+  return Math.min(...j.posicoes.filter((p) => p.nivel === melhor).map((p) => ORDEM.indexOf(p.posicao)));
+}
+
+const porNome = (a, b) => nomeMostrado(a.jogador).localeCompare(nomeMostrado(b.jogador), "pt");
+const porNumero = (a, b) => (a.jogador.numero ?? 999) - (b.jogador.numero ?? 999) || porNome(a, b);
+
+function comparar(coluna) {
+  switch (coluna) {
+    case "nome": return porNome;
+    case "posicao": return (a, b) => melhorPosicao(a.jogador) - melhorPosicao(b.jogador) || porNumero(a, b);
+    case "jogos":
+      return (a, b) => b.est.titular + b.est.suplente - (a.est.titular + a.est.suplente) || b.est.titular - a.est.titular || porNumero(a, b);
+    case "golos": case "assistencias": case "amarelos": case "vermelhos":
+      return (a, b) => b.est[coluna] - a.est[coluna] || porNumero(a, b);
+    default: return porNumero;
+  }
+}
+
+function ordenar() {
+  const ordenadas = [...linhasJogadores].sort(comparar(ordem.coluna));
+  if (ordem.inverso) ordenadas.reverse();
+  lista.replaceChildren(...ordenadas.map((l) => l.li));
+  desenharCabecalho();
+}
+
+function desenharCabecalho() {
+  const botao = (c) => {
+    if (!c.titulo) return el("span", {});
+    const ativa = ordem.coluna === c.id;
+    const b = el(
+      "button",
+      {
+        type: "button",
+        class: `cab-ordenar${ativa ? " ativa" : ""}${c.classe ? ` ${c.classe}` : ""}${c.estat ? ` ${c.estat}` : ""}`,
+        title: `Ordenar por: ${c.titulo}`,
+        "aria-label": `Ordenar por ${c.titulo}`,
+        "aria-sort": ativa ? ((!!c.desc) !== ordem.inverso ? "descending" : "ascending") : "none",
+      },
+      c.cartao ? el("span", { class: `cartao-mini ${c.cartao}` }) : c.rotulo,
+      ativa ? el("span", { class: "seta-ordem", "aria-hidden": "true" }, (!!c.desc) !== ordem.inverso ? "▼" : "▲") : null
+    );
+    b.addEventListener("click", () => {
+      ordem = ordem.coluna === c.id ? { coluna: c.id, inverso: !ordem.inverso } : { coluna: c.id, inverso: false };
+      ordenar();
+    });
+    return b;
+  };
+  const base = COLUNAS.filter((c) => !c.estat).map(botao);
+  const estat = el("span", { class: "estat-plantel" }, ...COLUNAS.filter((c) => c.estat).map(botao));
+  cabecalhoLista.replaceChildren(...base, estat);
+}
+
+// ---------- Destaques (ao lado da lista, só no computador) ----------
+
+const DESTAQUES = [
+  { titulo: "Melhor marcador", valor: (e) => e.golos, unidade: ["golo", "golos"] },
+  { titulo: "Mais assistências", valor: (e) => e.assistencias, unidade: ["assistência", "assistências"] },
+  { titulo: "Mais jogos", valor: (e) => e.titular + e.suplente, unidade: ["jogo", "jogos"], sub: (e) => `${e.titular} como titular` },
+  { titulo: "Mais minutos", valor: (e) => e.minutos, unidade: ["minuto", "minutos"] },
+  { titulo: "Mais cartões", valor: (e) => e.amarelos + e.vermelhos, unidade: ["cartão", "cartões"], sub: (e) => `${e.amarelos} ${e.amarelos === 1 ? "amarelo" : "amarelos"} · ${e.vermelhos} ${e.vermelhos === 1 ? "vermelho" : "vermelhos"}` },
+];
+
+function desenharDestaques(urlsFotos) {
+  const cartoes = DESTAQUES.map((d) => {
+    const ranking = linhasJogadores
+      .map((l) => ({ ...l, v: d.valor(l.est) }))
+      .filter((l) => l.v > 0)
+      .sort((a, b) => b.v - a.v || porNumero(a, b));
+    const cab = el("h3", { class: "titulo-destaque" }, d.titulo);
+    if (!ranking.length) return el("section", { class: "destaque vazio" }, cab, el("p", { class: "sem-destaque" }, "Ainda sem dados"));
+    const [p, ...resto] = ranking;
+    const empatados = resto.filter((l) => l.v === p.v).length;
+    const principal = el(
+      "button",
+      { type: "button", class: "destaque-principal", "aria-label": `Ver ficha de ${nomeMostrado(p.jogador)}` },
+      fotoJogador(p.jogador, urlsFotos.get(p.jogador.id_jogador), "foto-destaque"),
+      el(
+        "span",
+        { class: "info-destaque" },
+        el("span", { class: "nome-destaque" }, nomeMostrado(p.jogador)),
+        el("span", { class: "valor-destaque" }, `${p.v}`, el("small", {}, ` ${p.v === 1 ? d.unidade[0] : d.unidade[1]}`)),
+        d.sub ? el("span", { class: "sub-destaque" }, d.sub(p.est)) : null,
+        empatados ? el("span", { class: "sub-destaque" }, `empatado com mais ${empatados}`) : null
+      )
+    );
+    principal.addEventListener("click", () => abrirFicha(p.jogador.id_jogador));
+    const seguintes = resto.slice(0, 2).map((l, i) => {
+      const b = el(
+        "button",
+        { type: "button", class: "seguinte-destaque" },
+        el("span", { class: "lugar-destaque" }, `${i + 2}.`),
+        el("span", { class: "nome-seguinte" }, nomeMostrado(l.jogador)),
+        el("span", { class: "valor-seguinte" }, `${l.v}`)
+      );
+      b.addEventListener("click", () => abrirFicha(l.jogador.id_jogador));
+      return b;
+    });
+    return el("section", { class: "destaque" }, cab, principal, seguintes.length ? el("div", { class: "seguintes-destaque" }, ...seguintes) : null);
+  });
+  destaques.replaceChildren(...cartoes);
+}
 
 // O nome mostrado é a alcunha; se não houver alcunha, é o nome.
 export function nomeMostrado(j) {
@@ -43,9 +166,12 @@ export async function mostrarPlantel(eq) {
   urls.libertar();
   const jogadores = listarJogadores(equipa.team_id);
   estatisticas = estatisticasJogadores(listarEventosEquipa(equipa.team_id));
-  const linhas = await Promise.all(
+  const urlsFotos = new Map();
+  linhasJogadores = await Promise.all(
     jogadores.map(async (j) => {
       const url = urls.criar(await obterImagem(j.nome_foto));
+      urlsFotos.set(j.id_jogador, url);
+      const est = estatisticas.get(j.id_jogador) || estatisticasVazias();
       const botao = el(
         "button",
         { class: "linha-jogador", type: "button", "aria-label": `Ver ficha de ${nomeMostrado(j)}` },
@@ -59,13 +185,14 @@ export async function mostrarPlantel(eq) {
           el("span", { class: "pos-telemovel" }, resumoPosicoes(j.posicoes))
         ),
         el("span", { class: "posicoes-resumo" }, resumoPosicoes(j.posicoes)),
-        colunasEstatisticas(estatisticas.get(j.id_jogador) || estatisticasVazias())
+        colunasEstatisticas(est)
       );
       botao.addEventListener("click", () => abrirFicha(j.id_jogador));
-      return el("li", {}, botao);
+      return { jogador: j, est, li: el("li", {}, botao) };
     })
   );
-  lista.replaceChildren(...linhas);
+  ordenar();
+  desenharDestaques(urlsFotos);
   contagem.textContent = jogadores.length ? `${jogadores.length} ${jogadores.length === 1 ? "jogador" : "jogadores"}` : "";
   estado.hidden = jogadores.length > 0;
   estado.innerHTML = "Ainda não há jogadores no plantel.<br>Carrega no <strong>+</strong> para adicionar o primeiro.";
@@ -123,6 +250,7 @@ function blocoEstatisticas(e) {
         ["Assistências", e.assistencias],
         ["Minutos por golo", e.golos && e.minutos ? Math.round(e.minutos / e.golos) : "—"],
         ["Remates", e.remates],
+        ["Remates à baliza", e.rematesBaliza],
         ["Golos por remate", pct(e.golos, e.remates)],
         ["Penáltis marcados", e.penaltisBatidos ? `${e.golosPenalti} de ${e.penaltisBatidos}` : "—"],
         ["Cantos marcados", e.cantos],

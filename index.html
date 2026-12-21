@@ -37,10 +37,10 @@
       </a>
       <div class="identidade">
         <div id="logo-equipa"></div>
-        <div>
-          <h1 id="nome-equipa"></h1>
-          <p class="cabecalho-sub">Visão geral</p>
-        </div>
+        <h1 id="nome-equipa"></h1>
+        <button id="btn-editar-equipa" class="editar-equipa" type="button" aria-label="Editar equipa" title="Editar equipa">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg>
+        </button>
       </div>
       <nav class="separadores" aria-label="Secções da equipa">
         <a id="sep-jogos" class="separador">Jogos</a>
@@ -67,19 +67,19 @@
       </section>
     </main>
 
-    <main id="secao-plantel" class="conteudo-equipa" hidden>
+    <main id="secao-plantel" class="conteudo-equipa conteudo-plantel" hidden>
       <section class="painel">
         <div class="painel-titulo">
           <h2>Plantel</h2>
           <span id="contagem-plantel" class="contagem"></span>
         </div>
-        <div class="cabecalho-plantel" aria-hidden="true">
-          <span>Nº</span><span></span><span>Jogador</span><span class="cab-posicoes">Posições</span>
-          <span class="estat-plantel"><span class="ep-jogos" title="Jogos como titular (como suplente)">J</span><span class="ep-num" title="Golos">G</span><span class="ep-num" title="Assistências">A</span><span class="ep-num" title="Cartões amarelos"><span class="cartao-mini amarelo"></span></span><span class="ep-num" title="Cartões vermelhos"><span class="cartao-mini encarnado"></span></span></span>
-        </div>
+        <div id="cabecalho-plantel" class="cabecalho-plantel"></div>
         <p id="estado-plantel" class="estado pequeno" hidden></p>
         <ul id="lista-plantel" class="lista-plantel"></ul>
       </section>
+      <aside class="destaques-plantel" aria-label="Destaques do plantel">
+        <div id="destaques-plantel" class="lista-destaques"></div>
+      </aside>
     </main>
 
     <main id="secao-tatica" class="conteudo-tatica" hidden>
@@ -90,6 +90,9 @@
           </button>
           <button type="button" class="ferramenta" data-ferramenta="seta" title="Desenhar seta" aria-label="Desenhar seta">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5m0 0h-8m8 0v8"/></svg>
+          </button>
+          <button type="button" class="ferramenta" data-ferramenta="linha" title="Desenhar linha" aria-label="Desenhar linha">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5"/></svg>
           </button>
           <button type="button" class="ferramenta" data-ferramenta="circulo" title="Desenhar círculo" aria-label="Desenhar círculo">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/></svg>
@@ -109,31 +112,35 @@
         </div>
         <button id="tatica-limpar" type="button" class="btn secundario pequeno">Limpar desenhos</button>
 
-        <details class="opcoes-tatica">
-          <summary class="btn secundario pequeno">Opções</summary>
-          <div class="painel-opcoes">
-            <label class="controlo">
-              <span>A nossa formação</span>
-              <select id="tatica-formacao"></select>
-            </label>
-            <label class="controlo">
-              <span>Formação adversário</span>
-              <select id="tatica-formacao-adv"></select>
-            </label>
-            <label class="controlo cor-mini">
-              <span>Cores adversário</span>
-              <span class="duas-cores">
-                <input id="tatica-cor-adv1" type="color" value="#e8590c" aria-label="Cor principal do adversário">
-                <input id="tatica-cor-adv2" type="color" value="#111111" aria-label="Cor secundária do adversário">
-              </span>
-            </label>
-            <button id="tatica-repor" type="button" class="btn secundario">Repor posições</button>
-            <p class="dica-tatica">Clique direito num jogador para o destacar (no telemóvel: carregar sem largar). Clique direito e arrastar desenha uma seta. Clique direito num sítio vazio apaga o último desenho. Duplo clique num íman sem jogador para lhe dar um nome.</p>
-          </div>
-        </details>
+        <button id="btn-opcoes-tatica" type="button" class="btn secundario pequeno btn-opcoes-tatica" aria-expanded="false" aria-controls="lateral-tatica">Opções</button>
       </div>
+      <div class="corpo-tatica">
       <div id="area-quadro" class="area-quadro">
         <div id="quadro" class="quadro" aria-label="Quadro tático"></div>
+      </div>
+      <aside id="lateral-tatica" class="lateral-tatica" aria-label="Opções do quadro">
+        <div id="bloco-ultimo-onze" class="bloco-ultimo-onze">
+          <button id="tatica-ultimo-onze" type="button" class="btn primario">Usar o último onze e tática</button>
+          <p id="texto-ultimo-onze" class="dica-tatica"></p>
+        </div>
+        <label class="controlo">
+          <span>A nossa formação</span>
+          <select id="tatica-formacao"></select>
+        </label>
+        <label class="controlo">
+          <span>Formação adversário</span>
+          <select id="tatica-formacao-adv"></select>
+        </label>
+        <label class="controlo cor-mini">
+          <span>Cores adversário</span>
+          <span class="duas-cores">
+            <input id="tatica-cor-adv1" type="color" value="#e8590c" aria-label="Cor principal do adversário">
+            <input id="tatica-cor-adv2" type="color" value="#111111" aria-label="Cor secundária do adversário">
+          </span>
+        </label>
+        <button id="tatica-repor" type="button" class="btn secundario">Repor posições</button>
+        <p class="dica-tatica">Clique direito num jogador para o destacar (no telemóvel: carregar sem largar). Clique direito e arrastar desenha uma seta. Clique direito num sítio vazio apaga o último desenho. Duplo clique num íman sem jogador para lhe dar um nome. Depois de cada desenho, volta-se a mover os ímanes.</p>
+      </aside>
       </div>
     </main>
 
@@ -178,27 +185,33 @@
         <p class="dica-jogo">Os eventos ficam no minuto do cronómetro. Podes mudar o minuto antes de escolher o jogador.</p>
       </section>
 
-      <div class="grelha-jogo">
-        <section class="painel">
+      <!-- No telemóvel cada secção tem o seu separador. -->
+      <nav id="abas-jogo" class="abas-jogo" role="tablist" aria-label="Secções do jogo">
+        <button type="button" role="tab" class="aba-jogo" data-aba="cronologia">Cronologia</button>
+        <button type="button" role="tab" class="aba-jogo" data-aba="onze">Onze</button>
+        <button type="button" role="tab" class="aba-jogo" data-aba="estatisticas">Estatísticas</button>
+      </nav>
+
+      <div id="grelha-jogo" class="grelha-jogo">
+        <section id="painel-onze" class="painel painel-onze" data-aba="onze">
+          <div class="painel-titulo"><h2 id="titulo-onze">Em campo</h2></div>
+          <div id="em-campo" class="em-campo"></div>
+          <div id="bloco-banco">
+            <span class="rotulo">Suplentes</span>
+            <ul id="banco" class="lista-onze suplentes"></ul>
+          </div>
+        </section>
+
+        <section class="painel painel-cronologia" data-aba="cronologia">
           <div class="painel-titulo"><h2>Cronologia</h2></div>
           <p id="estado-cronologia" class="estado pequeno" hidden></p>
           <ol id="cronologia" class="cronologia"></ol>
         </section>
 
-        <div class="coluna-lateral">
-          <section class="painel">
-            <div class="painel-titulo"><h2>Estatísticas</h2></div>
-            <div id="estatisticas" class="estatisticas"></div>
-          </section>
-          <section class="painel">
-            <div class="painel-titulo"><h2 id="titulo-onze">Em campo</h2></div>
-            <div id="em-campo" class="em-campo"></div>
-            <div id="bloco-banco">
-              <span class="rotulo">Banco</span>
-              <ul id="banco" class="lista-onze suplentes"></ul>
-            </div>
-          </section>
-        </div>
+        <section class="painel painel-estatisticas" data-aba="estatisticas">
+          <div class="painel-titulo"><h2>Estatísticas</h2></div>
+          <div id="estatisticas" class="estatisticas"></div>
+        </section>
       </div>
 
       <div class="acoes-fundo">
@@ -253,7 +266,7 @@
   <!-- ===================== Diálogo: nova equipa ===================== -->
   <dialog id="dialogo-equipa" class="dialogo">
     <form id="form-equipa" method="dialog" novalidate>
-      <h2>Nova equipa</h2>
+      <h2 id="titulo-equipa">Nova equipa</h2>
 
       <label class="campo">
         <span>Nome da equipa</span>
@@ -407,18 +420,19 @@
         <!-- In depth: onze titular no campo -->
         <div id="passo-onze" hidden>
           <div class="barra-onze">
-            <label class="controlo">
-              <span>Formação</span>
-              <select id="onze-formacao"></select>
-            </label>
+            <span id="contagem-onze" class="contagem-onze"></span>
             <div class="botoes-onze">
-              <button type="button" id="btn-onze-auto" class="btn secundario pequeno">Preencher automaticamente</button>
+              <button type="button" id="btn-onze-ultimo" class="btn secundario pequeno">Repetir o último onze</button>
               <button type="button" id="btn-onze-limpar" class="btn secundario pequeno">Limpar</button>
             </div>
           </div>
-          <div id="campo-escolha" class="campo-escolha"></div>
-          <p id="dica-onze" class="nota dica-onze"></p>
-          <div id="lista-escolha" class="lista-escolha"></div>
+          <div class="onze-grelha">
+            <div id="campo-escolha" class="campo-escolha"></div>
+            <div class="coluna-escolha">
+              <p id="dica-onze" class="nota dica-onze"></p>
+              <ul id="lista-escolha" class="lista-escolha"></ul>
+            </div>
+          </div>
         </div>
 
         <!-- In depth: suplentes -->

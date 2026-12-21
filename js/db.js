@@ -174,7 +174,7 @@ const MIGRACOES = [
   // O CHECK do tipo não se pode alterar em SQLite, por isso a tabela eventos é refeita.
   () => {
     db.run(`
-      ALTER TABLE games ADD COLUMN formacao TEXT;
+      ALTER TABLE games ADD COLUMN formacao TEXT;  -- já não é usada (desde a migração 3 o onze é livre)
 
       CREATE TABLE eventos_novo (
         id_evento      INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -190,6 +190,37 @@ const MIGRACOES = [
       );
       INSERT INTO eventos_novo (id_evento, id_jogo, tipo, equipa, participante1, participante2, posicao, minuto, minuto_extra)
         SELECT id_evento, id_jogo, tipo, equipa, participante1, participante2, posicao, minuto, minuto_extra FROM eventos;
+      DROP TABLE eventos;
+      ALTER TABLE eventos_novo RENAME TO eventos;
+      CREATE INDEX IF NOT EXISTS idx_eventos_jogo ON eventos (id_jogo, minuto, minuto_extra, id_evento);
+    `);
+  },
+  // 3: sítio no campo onde cada titular foi posto (a formação deixa de ser predefinida).
+  () => {
+    db.run(`
+      ALTER TABLE eventos ADD COLUMN pos_x REAL;  -- 0 = a nossa baliza, 50 = meio-campo
+      ALTER TABLE eventos ADD COLUMN pos_y REAL;  -- largura: 0 = esquerda, 100 = direita
+    `);
+  },
+  // 4: remates com resultado: 'baliza' (à baliza) ou 'fora'. Os remates antigos ficam sem resultado.
+  // O CHECK de resultado não se pode alterar em SQLite, por isso a tabela eventos é refeita.
+  () => {
+    db.run(`
+      CREATE TABLE eventos_novo (
+        id_evento      INTEGER PRIMARY KEY AUTOINCREMENT,
+        id_jogo        INTEGER NOT NULL REFERENCES games(game_id) ON DELETE CASCADE,
+        tipo           TEXT    NOT NULL CHECK (tipo IN (${lista(TIPOS_EVENTO)})),
+        equipa         TEXT    CHECK (equipa IN ('nossa', 'adversario')),
+        participante1  INTEGER REFERENCES jogadores(id_jogador) ON DELETE SET NULL,
+        participante2  INTEGER REFERENCES jogadores(id_jogador) ON DELETE SET NULL,
+        posicao        TEXT,
+        minuto         INTEGER,
+        minuto_extra   INTEGER,
+        resultado      TEXT    CHECK (resultado IN ('golo', 'falhado', 'defendido', 'baliza', 'fora')),  -- penáltis e remates
+        pos_x          REAL,
+        pos_y          REAL
+      );
+      INSERT INTO eventos_novo SELECT id_evento, id_jogo, tipo, equipa, participante1, participante2, posicao, minuto, minuto_extra, resultado, pos_x, pos_y FROM eventos;
       DROP TABLE eventos;
       ALTER TABLE eventos_novo RENAME TO eventos;
       CREATE INDEX IF NOT EXISTS idx_eventos_jogo ON eventos (id_jogo, minuto, minuto_extra, id_evento);
@@ -258,6 +289,27 @@ export function obterEquipa(team_id) {
   );
 }
 
+// Atualiza uma equipa. Se imagemAlterada for true, troca (ou remove, se imagem for null) o logotipo.
+export async function atualizarEquipa({ team_id, nome_equipa, cor_principal, cor_secundaria, imagem, imagemAlterada }) {
+  const atual = obterEquipa(team_id);
+  if (!atual) throw new Error("Equipa não existe");
+  let nome_imagem = atual.nome_imagem;
+  if (imagemAlterada) {
+    nome_imagem = null;
+    if (imagem) {
+      nome_imagem = `logo_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.png`;
+      await guardarImagem(nome_imagem, imagem);
+    }
+  }
+  db.run(
+    `UPDATE equipas SET nome_equipa = ?, cor_principal = ?, cor_secundaria = ?, nome_imagem = ?
+      WHERE team_id = ?`,
+    [nome_equipa, cor_principal, cor_secundaria, nome_imagem, team_id]
+  );
+  await guardar();
+  if (imagemAlterada && atual.nome_imagem) await apagarImagem(atual.nome_imagem);
+}
+
 // ---------- Jogos ----------
 
 export function listarJogos(team_id, limite = 50) {
@@ -299,10 +351,11 @@ function inserirJogo(jogo) {
 
 function inserirEvento(ev) {
   db.run(
-    `INSERT INTO eventos (id_jogo, tipo, equipa, participante1, participante2, posicao, minuto, minuto_extra, resultado)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO eventos (id_jogo, tipo, equipa, participante1, participante2, posicao, minuto, minuto_extra, resultado, pos_x, pos_y)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [ev.id_jogo, ev.tipo, ev.equipa ?? null, ev.participante1 ?? null, ev.participante2 ?? null,
-     ev.posicao ?? null, ev.minuto ?? null, ev.minuto_extra ?? null, ev.resultado ?? null]
+     ev.posicao ?? null, ev.minuto ?? null, ev.minuto_extra ?? null, ev.resultado ?? null,
+     ev.pos_x ?? null, ev.pos_y ?? null]
   );
   return consultar("SELECT last_insert_rowid() AS id")[0].id;
 }
@@ -359,7 +412,10 @@ export async function criarJogoDetalhado(jogo, titulares, suplentes = []) {
       relogio: { periodo: 1, aCorrer: false, inicioMs: null, acumulado: 0 },
     });
     for (const t of titulares) {
-      inserirEvento({ id_jogo: id, tipo: "titular", equipa: "nossa", participante1: t.id_jogador, posicao: t.posicao, minuto: 0 });
+      inserirEvento({
+        id_jogo: id, tipo: "titular", equipa: "nossa", participante1: t.id_jogador,
+        posicao: t.posicao, pos_x: t.x ?? null, pos_y: t.y ?? null, minuto: 0,
+      });
     }
     for (const id_jogador of suplentes) {
       inserirEvento({ id_jogo: id, tipo: "suplente", equipa: "nossa", participante1: id_jogador, minuto: 0 });
@@ -368,6 +424,19 @@ export async function criarJogoDetalhado(jogo, titulares, suplentes = []) {
   });
   await guardar();
   return id;
+}
+
+// Onze inicial do último jogo in depth da equipa (para o repetir num jogo novo).
+export function ultimoOnze(team_id) {
+  return consultar(
+    `SELECT e.participante1 AS id_jogador, e.posicao, e.pos_x, e.pos_y
+       FROM eventos e
+      WHERE e.tipo = 'titular' AND e.participante1 IS NOT NULL AND e.id_jogo = (
+        SELECT game_id FROM games WHERE team_id = ? AND modo = 'detalhado'
+         ORDER BY data DESC, game_id DESC LIMIT 1)
+      ORDER BY e.id_evento`,
+    [team_id]
+  );
 }
 
 // Todos os eventos dos jogos de uma equipa, com os dados do jogo (para as estatísticas dos jogadores).

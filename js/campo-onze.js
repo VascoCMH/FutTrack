@@ -8,13 +8,34 @@ function topo(x) {
   return 92 - (Math.min(x, 50) / 50) * 84;
 }
 
+// Todos os lugares possíveis para escolher o onze (como no Football Manager): 5 colunas por linha.
+//   x, y: sítio guardado no evento "titular" (x de 0, a nossa baliza, a 50; y de 0 a 100, a largura)
+//   top: altura da linha no campo de escolha (em %)
+const LINHAS = [
+  { x: 49, top: 9, lugares: [[null], ["PL"], ["PL"], ["PL"], [null]] },
+  { x: 40, top: 25, lugares: [["MOE"], ["MOC"], ["MOC"], ["MOC"], ["MOD"]] },
+  { x: 31, top: 41, lugares: [["ME"], ["MC"], ["MC"], ["MC"], ["MD"]] },
+  { x: 22, top: 57, lugares: [["ALE"], ["MDC"], ["MDC"], ["MDC"], ["ALD"]] },
+  { x: 13, top: 73, lugares: [["DE"], ["DC"], ["DC"], ["DC"], ["DD"]] },
+  { x: 3, top: 89, lugares: [[null], [null], ["GR"], [null], [null]] },
+];
+const COLUNAS = [10, 30, 50, 70, 90];
+
+export const LUGARES_ONZE = LINHAS.flatMap((linha) =>
+  linha.lugares
+    .map(([pos], k) => (pos ? { id: `${pos}-${COLUNAS[k]}`, pos, x: linha.x, y: COLUNAS[k], top: linha.top } : null))
+    .filter(Boolean)
+);
+
 export function nivelNaPosicao(jogador, pos) {
   return jogador?.posicoes?.find((p) => p.posicao === pos)?.nivel || 0;
 }
 
 // lugares: [{ pos, x, y, jogador }]
-// opções: equipa, ativo (índice do lugar escolhido), aoClicar(índice), mostrarNivel, extra(lugar) -> elemento
-export function campoOnze(lugares, { equipa, ativo = null, aoClicar = null, mostrarNivel = false, extra = null } = {}) {
+// opções: equipa, ativo (índice do lugar escolhido), aoClicar(índice), mostrarNivel,
+//         simbolos(lugar) -> elementos a mostrar no canto superior direito do jogador
+//         simbolosEsq(lugar) -> elementos a mostrar no canto superior esquerdo (golos e assistências)
+export function campoOnze(lugares, { equipa, ativo = null, aoClicar = null, mostrarNivel = false, simbolos = null, simbolosEsq = null } = {}) {
   const campo = el(
     "div",
     { class: `campo-onze${aoClicar ? " editavel" : ""}` },
@@ -44,11 +65,14 @@ export function campoOnze(lugares, { equipa, ativo = null, aoClicar = null, most
             j.numero ?? "–"
           )
         : el("span", { class: "lugar-vazio" }, "+"),
-      mostrarNivel && j ? el("span", { class: `nivel-lugar nivel-${nivel}` }) : null,
+      mostrarNivel && j ? el("span", { class: `nivel-lugar nivel-${nivel}`, title: nivel ? NIVEIS[nivel] : "Fora de posição" }) : null,
       el("span", { class: "lugar-pos" }, l.pos),
       j ? el("span", { class: "lugar-nome" }, nomeMostrado(j)) : null,
-      extra ? extra(l) : null,
     ];
+    const sim = simbolos ? (simbolos(l) || []).filter(Boolean) : [];
+    if (sim.length) filhos.push(el("span", { class: "simbolos-lugar" }, ...sim));
+    const simEsq = simbolosEsq ? (simbolosEsq(l) || []).filter(Boolean) : [];
+    if (simEsq.length) filhos.push(el("span", { class: "simbolos-lugar esq" }, ...simEsq));
     let no;
     if (aoClicar) {
       no = el("button", { type: "button", ...props }, ...filhos);
@@ -67,35 +91,33 @@ export function lugarPorDefeito(pos) {
   return { x: (100 - p.y) / 2, y: p.x };
 }
 
-// Põe os jogadores em campo nos lugares da formação; os que sobram vão para o lugar normal da posição.
-//   emCampo: Map id_jogador -> posição ; jogadores: Map id -> jogador ; formacao: [[pos, x, y], ...] ou null
-export function lugaresEmCampo(emCampo, jogadores, formacao) {
-  const livres = (formacao || []).map(([pos, x, y]) => ({ pos, x, y, jogador: null }));
-  const resto = [];
-  for (const [id, pos] of emCampo) {
-    const j = jogadores.get(id);
-    if (!j) continue;
-    const lugar = livres.find((l) => !l.jogador && l.pos === pos);
-    if (lugar) lugar.jogador = j;
-    else resto.push({ pos: pos || "MC", jogador: j });
-  }
-  // Os que não têm lugar na formação vão para um lugar vazio, se houver; senão, para o lugar da posição.
-  const ocupados = livres.filter((l) => l.jogador);
-  const vazios = livres.filter((l) => !l.jogador);
-  const extra = [];
-  for (const r of resto) {
-    const v = vazios.shift();
-    if (v) extra.push({ ...v, pos: r.pos, jogador: r.jogador });
-    else extra.push({ ...lugarPorDefeito(r.pos), pos: r.pos, jogador: r.jogador });
-  }
-  // Separa jogadores que ficaram no mesmo sítio.
-  const todos = [...ocupados, ...extra];
+// Separa jogadores que ficaram no mesmo sítio (ex.: dois DC sem coordenadas).
+export function afastar(lugares) {
+  const todos = lugares.map((l) => ({ ...l }));
+  const desvios = [0, 16, -16, 32, -32, 8, -8, 24, -24];
   for (let i = 0; i < todos.length; i++) {
-    for (let k = 0; k < i; k++) {
-      if (Math.abs(todos[i].x - todos[k].x) < 3 && Math.abs(todos[i].y - todos[k].y) < 8) {
-        todos[i] = { ...todos[i], y: Math.min(94, todos[i].y + 16) };
+    const base = todos[i].y;
+    for (const d of desvios) {
+      const y = Math.max(6, Math.min(94, base + d));
+      const perto = todos.slice(0, i).some((o) => Math.abs(todos[i].x - o.x) < 4 && Math.abs(y - o.y) < 12);
+      if (!perto) {
+        todos[i].y = y;
+        break;
       }
     }
   }
   return todos;
+}
+
+// Lugares do onze inicial a partir dos eventos "titular" (com as coordenadas onde foram postos).
+export function lugaresTitulares(titulares, jogadores) {
+  return afastar(
+    titulares
+      .filter((ev) => jogadores.get(ev.participante1))
+      .map((ev) => {
+        const pos = ev.posicao || "MC";
+        const c = ev.pos_x != null ? { x: ev.pos_x, y: ev.pos_y } : lugarPorDefeito(pos);
+        return { pos, x: c.x, y: c.y, jogador: jogadores.get(ev.participante1) };
+      })
+  );
 }
