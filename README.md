@@ -1,6 +1,49 @@
 # FutTrack
 
-App web offline (PWA) para guardar estatísticas de futebol. Os dados ficam numa base de dados SQLite dentro do browser ([sql.js](https://github.com/sql-js/sql.js)) e não é preciso internet depois da primeira visita.
+App offline para guardar estatísticas de futebol. Os dados ficam numa base de dados SQLite ([sql.js](https://github.com/sql-js/sql.js)) e não é preciso internet. Funciona de três maneiras, todas com o mesmo código:
+
+- **App de Windows** (Tauri): os dados são gravados em `Documentos\FutTrack\futtrack.sqlite` a cada alteração, com uma cópia por dia em `Documentos\FutTrack\Cópias` (ficam as últimas 7).
+- **App de Android** (Capacitor): os dados ficam na app. Usa "Guardar uma cópia" para os guardar no Drive, por exemplo.
+- **No browser** (PWA): os dados ficam no IndexedDB do browser.
+
+Em todas, a página inicial tem "Guardar uma cópia" e "Abrir uma cópia…". Uma cópia é um ficheiro `.sqlite` com tudo (equipas, jogadores, jogos, tática e imagens), e serve também para passar os dados de um aparelho para outro.
+
+## Instalar as apps
+
+As apps são compiladas pelo GitHub Actions (`.github/workflows/apps.yml`):
+
+- Numa **release** (Releases → Draft a new release, com uma tag como `v1.1.0`): os ficheiros `FutTrack-instalar.exe` e `FutTrack.apk` são anexados à release passados uns 15 minutos. A versão da app é a da tag.
+- Em cada pull request e push para o `main`: os ficheiros ficam em Actions → a execução → Artifacts (num zip).
+
+**Windows:** corre o `FutTrack-instalar.exe`. Como o instalador não tem uma assinatura paga, o Windows pode mostrar "O Windows protegeu o computador": carrega em "Mais informações" e depois em "Executar mesmo assim". Uma versão nova instala-se por cima e mantém os dados.
+
+**Android:** abre o `FutTrack.apk` no telemóvel e permite a instalação de apps desta origem.
+
+### Chave de assinatura do Android
+
+O Android só aceita uma atualização se vier assinada com a mesma chave da versão instalada. Sem chave, o GitHub Actions gera um APK de teste com uma chave diferente de cada vez (para atualizar, era preciso desinstalar e perdiam-se os dados). Para criar a chave, uma vez, num PC com Java (`keytool` vem com o Java; no Windows, em PowerShell):
+
+```bash
+keytool -genkeypair -v -keystore futtrack.jks -alias futtrack -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Usa a mesma palavra-passe para a chave e para o ficheiro. Depois converte o ficheiro para texto:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("futtrack.jks")) | Set-Content futtrack.txt
+```
+
+No GitHub, em Settings → Secrets and variables → Actions → New repository secret, cria:
+
+- `ANDROID_KEYSTORE`: o conteúdo de `futtrack.txt`;
+- `ANDROID_KEYSTORE_PASSWORD`: a palavra-passe.
+
+Guarda o `futtrack.jks` e a palavra-passe num sítio seguro e não os ponhas no repositório: sem eles não há atualizações para quem já tem a app instalada.
+
+### Compilar no próprio PC (opcional)
+
+- Windows: instala o [Node.js](https://nodejs.org) 24, o [Rust](https://rustup.rs) e corre `npm install` e depois `npm run app:windows` (o instalador fica em `src-tauri/target/release/bundle/nsis`). Para experimentar sem instalar: `npm run app:windows:dev`.
+- Android: com o Android Studio instalado, corre `nativo/preparar-android.sh` e abre a pasta `android/` no Android Studio.
 
 ## Correr localmente
 
@@ -59,7 +102,7 @@ Tabela `eventos` (o que aconteceu em cada jogo):
 
 Os jogadores do adversário não estão no plantel, por isso os eventos do adversário não têm `participante1`; na falta e no penálti do adversário, `participante2` pode ser o nosso jogador que sofreu a falta ou cometeu o penálti. Um `penalti` com `resultado` = `golo` conta como golo. Os eventos `suplente` dizem quem foi convocado para o banco; só esses aparecem nas substituições. Um `autogolo` com `equipa` = `nossa` é um golo para o adversário. Um segundo amarelo regista também um `encarnado`.
 
-As alterações à estrutura de bases de dados já existentes estão em `MIGRACOES` (em `js/db.js`) e usam `PRAGMA user_version`. Na versão 1, os golos e expulsões dos jogos antigos foram convertidos em eventos sem jogador e sem minuto. Na versão 2, a tabela `eventos` foi refeita para aceitar `penalti` e `suplente` e ganhou a coluna `resultado`, e `games` ganhou `formacao`. Na versão 4, a tabela `eventos` foi refeita para o `resultado` aceitar também `baliza` e `fora` nos remates (os remates antigos ficam sem resultado). Na versão 5, os titulares passaram a guardar o número do lugar (`lugar`, de 1 a 24) em vez de `pos_x` e `pos_y` (os onzes antigos foram convertidos para o lugar mais perto) e foi criada a tabela `tatica`. Na versão 3, `eventos` ganhou `pos_x` e `pos_y`: o onze deixa de ter formações predefinidas: escolhe-se um jogador e carrega-se num dos lugares da grelha (5 por linha, como no Football Manager), que ficam com a cor do nível do jogador nessa posição (cinzento se não a joga).
+As alterações à estrutura de bases de dados já existentes estão em `MIGRACOES` (em `js/db.js`) e usam `PRAGMA user_version`. Na versão 1, os golos e expulsões dos jogos antigos foram convertidos em eventos sem jogador e sem minuto. Na versão 2, a tabela `eventos` foi refeita para aceitar `penalti` e `suplente` e ganhou a coluna `resultado`, e `games` ganhou `formacao`. Na versão 4, a tabela `eventos` foi refeita para o `resultado` aceitar também `baliza` e `fora` nos remates (os remates antigos ficam sem resultado). Na versão 5, os titulares passaram a guardar o número do lugar (`lugar`, de 1 a 24) em vez de `pos_x` e `pos_y` (os onzes antigos foram convertidos para o lugar mais perto) e foi criada a tabela `tatica`. Na versão 6, os logotipos e as fotos passaram do IndexedDB para a tabela `imagens` (`nome`, `tipo`, `dados`), para tudo ficar num só ficheiro. Na versão 3, `eventos` ganhou `pos_x` e `pos_y`: o onze deixa de ter formações predefinidas: escolhe-se um jogador e carrega-se num dos lugares da grelha (5 por linha, como no Football Manager), que ficam com a cor do nível do jogador nessa posição (cinzento se não a joga).
 
 As estatísticas dos jogadores (separador Plantel e ficha do jogador) são calculadas a partir dos eventos em `js/estatisticas.js`. Os minutos jogados só contam nos jogos in depth terminados e não incluem a compensação.
 
@@ -111,7 +154,7 @@ Os guarda-redes Naturais (nível 4 em GR) usam sempre o equipamento de guarda-re
 
 Tabela `quadros_taticos`: guarda, para cada equipa (`team_id`), o estado do Tactics board em JSON (formações, posições dos ímanes, nomes dados aos ímanes sem jogador, cores do adversário, posição da bola e desenhos: setas, linhas, círculos e quadrados). A formação `ultimo` põe o onze do último jogo in depth nos lugares onde jogou, e `tatica` usa a tática da equipa. O `modo` diz o momento do jogo: `padrao` (cada equipa no seu meio-campo), `atacar` (a nossa equipa sobe com os lugares com bola e o adversário defende) ou `defender` (a nossa equipa recua com os lugares sem bola e o adversário ataca).
 
-O ficheiro SQLite e as imagens dos logotipos são guardados no IndexedDB do browser. Os logotipos são reduzidos para 256×256 px em PNG.
+As imagens (logotipos e fotos) ficam na tabela `imagens`, dentro do ficheiro SQLite. Os logotipos são reduzidos para 256×256 px em PNG.
 
 ## Estrutura
 
@@ -134,6 +177,12 @@ O ficheiro SQLite e as imagens dos logotipos são guardados no IndexedDB do brow
 - `js/posicoes.js`: posições do campo e níveis
 - `js/zona-imagem.js`: zona para arrastar imagens (logotipos e fotos)
 - `js/util.js`: funções partilhadas
-- `sw.js`: service worker (funcionamento offline). Aumenta `VERSAO` sempre que mudares ficheiros.
+- `sw.js`: service worker (funcionamento offline, só no browser). Aumenta `VERSAO` sempre que mudares ficheiros.
+- `js/armazenamento.js`: onde a base de dados é gravada (ficheiro no Windows e no Android, IndexedDB no browser)
+- `js/vista-dados.js`: "Os teus dados" na página inicial (guardar e abrir cópias)
+- `src-tauri/`: app de Windows (Tauri); `capabilities/default.json` diz que pastas a app pode usar
+- `capacitor.config.json`, `nativo/`: app de Android (Capacitor); a pasta `android/` é gerada por `nativo/preparar-android.sh`
+- `scripts/copiar-web.mjs`: copia os ficheiros da app para `dist/`, que é o que as apps levam
+- `.github/workflows/apps.yml`: compila as apps
 - `manifest.webmanifest`, `icons/`: instalação como app
 - `vendor/`: sql.js 1.17.0 (licença MIT)

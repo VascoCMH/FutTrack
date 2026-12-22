@@ -1,0 +1,107 @@
+# Compila as apps do FutTrack: instalador de Windows (Tauri) e APK de Android (Capacitor).
+# - Em cada push para o main e em cada pull request: os ficheiros ficam em "Artifacts" na página da execução.
+# - Ao publicar uma release no GitHub (ex.: v1.1.0): os ficheiros são anexados à release.
+name: Apps
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: npm ci
+      - name: Versão da release
+        if: github.event_name == 'release'
+        shell: bash
+        run: npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"
+      - name: Compilar
+        run: npm run app:windows
+      - name: Juntar o instalador
+        shell: bash
+        run: cp src-tauri/target/release/bundle/nsis/*-setup.exe FutTrack-instalar.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: FutTrack-Windows
+          path: FutTrack-instalar.exe
+      - name: Anexar à release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v3
+        with:
+          files: FutTrack-instalar.exe
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: Versão da release
+        if: github.event_name == 'release'
+        run: npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"
+      - name: Preparar o projeto Android
+        run: nativo/preparar-android.sh
+      - name: Compilar
+        working-directory: android
+        run: |
+          if [ -n "$ANDROID_KEYSTORE" ]; then
+            echo "$ANDROID_KEYSTORE" | base64 -d > "$RUNNER_TEMP/futtrack.jks"
+            ./gradlew assembleRelease --no-daemon \
+              -Pandroid.injected.signing.store.file="$RUNNER_TEMP/futtrack.jks" \
+              -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
+              -Pandroid.injected.signing.key.alias=futtrack \
+              -Pandroid.injected.signing.key.password="$ANDROID_KEYSTORE_PASSWORD"
+            cp app/build/outputs/apk/release/app-release.apk ../FutTrack.apk
+          else
+            echo "::warning::Sem chave de assinatura (segredo ANDROID_KEYSTORE): o APK é só para testar. As atualizações não vão instalar por cima dele."
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk ../FutTrack.apk
+          fi
+      - name: Verificar o APK
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/aapt2" dump badging FutTrack.apk | grep -E "^package|sdkVersion|targetSdk|native-code|application-label:"
+          "$BT/apksigner" verify --verbose FutTrack.apk | head -6
+          ls -la FutTrack.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: FutTrack-Android
+          path: FutTrack.apk
+      - name: Anexar à release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v3
+        with:
+          files: FutTrack.apk

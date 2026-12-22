@@ -1,0 +1,8 @@
+{
+  "appId": "pt.estatisticas.futebol",
+  "appName": "FutTrack",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#0f1712"
+  }
+}

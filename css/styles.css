@@ -2068,3 +2068,13 @@ button.lugar:hover { background: rgba(255, 255, 255, 0.12); }
 .modo-quadro { padding: 7px 4px; border: 0; border-radius: 7px; background: none; color: var(--texto-suave); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .modo-quadro:hover { color: var(--texto); }
 .modo-quadro.ativo { background: var(--destaque); color: #06210f; }
+
+/* Página inicial: os teus dados (cópias de segurança) */
+.dados-app { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin: 28px 0 90px; padding: 14px 16px; border: 1px solid var(--linha); border-radius: 12px; background: var(--superficie); }
+.texto-dados { flex: 1 1 320px; min-width: 0; }
+.texto-dados h2 { margin: 0 0 4px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--texto-suave); }
+.texto-dados p { margin: 0; font-size: 13px; color: var(--texto-suave); overflow-wrap: anywhere; }
+.acoes-dados { display: flex; flex-wrap: wrap; gap: 8px; }
+.msg-dados { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--destaque); }
+.msg-dados:empty { display: none; }
+.msg-dados.erro { color: var(--perigo); }

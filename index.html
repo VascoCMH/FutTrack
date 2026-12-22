@@ -21,6 +21,19 @@
     <main>
       <p id="estado" class="estado">A carregar…</p>
       <ul id="lista-equipas" class="lista-equipas" aria-label="Equipas"></ul>
+
+      <section class="dados-app" aria-labelledby="titulo-dados">
+        <div class="texto-dados">
+          <h2 id="titulo-dados">Os teus dados</h2>
+          <p id="local-dados"></p>
+        </div>
+        <div class="acoes-dados">
+          <button id="btn-exportar" type="button" class="btn secundario pequeno">Guardar uma cópia</button>
+          <button id="btn-importar" type="button" class="btn secundario pequeno">Abrir uma cópia…</button>
+          <input id="ficheiro-importar" type="file" accept=".sqlite,.db,application/octet-stream,application/vnd.sqlite3,application/x-sqlite3" hidden>
+        </div>
+        <p id="msg-dados" class="msg-dados" role="status"></p>
+      </section>
     </main>
 
     <button id="btn-nova" class="fab" type="button" aria-label="Criar nova equipa" title="Criar nova equipa">

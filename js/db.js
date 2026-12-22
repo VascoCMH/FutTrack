@@ -1,16 +1,11 @@
 // Camada de dados do FutTrack.
 // A base de dados SQLite corre no browser (sql.js / WebAssembly) e o ficheiro
-// completo é guardado no IndexedDB depois de cada alteração, para funcionar offline.
-// As imagens dos logotipos ficam num armazém à parte no IndexedDB, identificadas
-// pelo nome guardado na coluna `nome_imagem`.
+// completo é gravado depois de cada alteração (ver armazenamento.js: IndexedDB no browser,
+// um ficheiro na app de Windows e de Android). Tudo fica nesse ficheiro, incluindo os
+// logotipos e as fotos (tabela `imagens`), por isso uma cópia do ficheiro é uma cópia de tudo.
 
 import { LUGARES, lugarParaPosicao } from "./lugares.js";
-
-const IDB_NAME = "futtrack";
-const IDB_VERSION = 1;
-const STORE_DB = "sqlite"; // guarda o ficheiro .sqlite inteiro
-const STORE_IMAGENS = "imagens"; // guarda os ficheiros dos logotipos
-const DB_KEY = "futtrack.sqlite";
+import { lerBaseDados, escreverBaseDados, exportarFicheiro, idbOperacao, STORE_IMAGENS, eApp } from "./armazenamento.js";
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS equipas (
@@ -80,47 +75,18 @@ CREATE TABLE IF NOT EXISTS quadros_taticos (
 let SQL = null;
 let db = null;
 
-function abrirIDB() {
-  return new Promise((resolve, reject) => {
-    const pedido = indexedDB.open(IDB_NAME, IDB_VERSION);
-    pedido.onupgradeneeded = () => {
-      const idb = pedido.result;
-      if (!idb.objectStoreNames.contains(STORE_DB)) idb.createObjectStore(STORE_DB);
-      if (!idb.objectStoreNames.contains(STORE_IMAGENS)) idb.createObjectStore(STORE_IMAGENS);
-    };
-    pedido.onsuccess = () => resolve(pedido.result);
-    pedido.onerror = () => reject(pedido.error);
-  });
-}
-
-async function idbOperacao(store, modo, fn) {
-  const idb = await abrirIDB();
-  return new Promise((resolve, reject) => {
-    const tx = idb.transaction(store, modo);
-    const resultado = fn(tx.objectStore(store));
-    tx.oncomplete = () => {
-      idb.close();
-      resolve(resultado && "result" in resultado ? resultado.result : undefined);
-    };
-    tx.onerror = () => {
-      idb.close();
-      reject(tx.error);
-    };
-  });
-}
-
 async function guardar() {
-  const bytes = db.export();
-  await idbOperacao(STORE_DB, "readwrite", (s) => s.put(bytes, DB_KEY));
+  await escreverBaseDados(db.export());
 }
 
 export async function iniciarBaseDados() {
   SQL = await initSqlJs({ locateFile: (f) => `vendor/${f}` });
-  const guardado = await idbOperacao(STORE_DB, "readonly", (s) => s.get(DB_KEY));
-  db = guardado ? new SQL.Database(new Uint8Array(guardado)) : new SQL.Database();
+  const guardado = await lerBaseDados();
+  db = guardado ? new SQL.Database(guardado) : new SQL.Database();
   db.run("PRAGMA foreign_keys = ON;");
   db.run(SCHEMA);
   migrar();
+  await migrarImagensAntigas();
   await guardar();
 
   // Pede ao browser para não apagar os dados automaticamente.
@@ -281,6 +247,15 @@ const MIGRACOES = [
       usados.add(l.num);
       db.run("UPDATE eventos SET lugar = ? WHERE id_evento = ?", [l.num, t.id_evento]);
     }
+  },
+  // 6: as imagens (logotipos e fotos) passam para dentro da base de dados, para tudo ficar num
+  // só ficheiro. As que estavam no IndexedDB são copiadas depois, em migrarImagensAntigas().
+  () => {
+    db.run(`CREATE TABLE IF NOT EXISTS imagens (
+      nome  TEXT PRIMARY KEY,
+      tipo  TEXT NOT NULL DEFAULT 'image/png',
+      dados BLOB NOT NULL
+    )`);
   },
 ];
 
@@ -731,15 +706,95 @@ export async function guardarQuadro(team_id, estado) {
 
 // ---------- Imagens ----------
 
+async function bytesDe(blob) {
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
 export async function guardarImagem(nome, blob) {
-  await idbOperacao(STORE_IMAGENS, "readwrite", (s) => s.put(blob, nome));
+  db.run("INSERT OR REPLACE INTO imagens (nome, tipo, dados) VALUES (?, ?, ?)", [nome, blob.type || "image/png", await bytesDe(blob)]);
+  await guardar();
 }
 
 export async function apagarImagem(nome) {
-  await idbOperacao(STORE_IMAGENS, "readwrite", (s) => s.delete(nome));
+  db.run("DELETE FROM imagens WHERE nome = ?", [nome]);
+  await guardar();
 }
 
 export async function obterImagem(nome) {
   if (!nome) return null;
-  return idbOperacao(STORE_IMAGENS, "readonly", (s) => s.get(nome));
+  const linha = consultar("SELECT tipo, dados FROM imagens WHERE nome = ?", [nome])[0];
+  return linha ? new Blob([linha.dados], { type: linha.tipo }) : null;
+}
+
+// Até à versão 6, as imagens estavam num armazém à parte do IndexedDB (só no browser).
+// Copia-as para a tabela imagens e esvazia o armazém antigo.
+async function migrarImagensAntigas() {
+  if (eApp || typeof indexedDB === "undefined") return;
+  const antigas = [];
+  await idbOperacao(STORE_IMAGENS, "readonly", (s) => {
+    const c = s.openCursor();
+    c.onsuccess = () => {
+      const cur = c.result;
+      if (!cur) return;
+      antigas.push([cur.key, cur.value]);
+      cur.continue();
+    };
+  });
+  if (!antigas.length) return;
+  for (const [nome, blob] of antigas) {
+    if (blob instanceof Blob) {
+      db.run("INSERT OR IGNORE INTO imagens (nome, tipo, dados) VALUES (?, ?, ?)", [nome, blob.type || "image/png", await bytesDe(blob)]);
+    }
+  }
+  await guardar();
+  await idbOperacao(STORE_IMAGENS, "readwrite", (s) => s.clear());
+}
+
+// ---------- Cópias de segurança ----------
+
+const nomeCopia = () => `futtrack-${new Date().toISOString().slice(0, 10)}.sqlite`;
+
+// Guarda uma cópia de tudo (um ficheiro .sqlite) num sítio à escolha. Devolve false se cancelado.
+export async function exportarCopia() {
+  await guardar();
+  return exportarFicheiro(db.export(), nomeCopia());
+}
+
+// Verifica um ficheiro de cópia sem mexer nos dados atuais. Devolve um resumo do que tem.
+export function lerCopia(bytes) {
+  let teste;
+  try {
+    teste = new SQL.Database(bytes);
+    const tabelas = new Set(teste.exec("SELECT name FROM sqlite_master WHERE type = 'table'")[0]?.values.flat() || []);
+    if (!tabelas.has("equipas") || !tabelas.has("jogadores")) throw new Error();
+    const contar = (t) => (tabelas.has(t) ? teste.exec(`SELECT COUNT(*) FROM ${t}`)[0].values[0][0] : 0);
+    const versao = teste.exec("PRAGMA user_version")[0].values[0][0];
+    if (versao > MIGRACOES.length) {
+      const erro = new Error("Esta cópia é de uma versão mais recente do FutTrack. Atualiza a app primeiro.");
+      erro.nosso = true;
+      throw erro;
+    }
+    return { equipas: contar("equipas"), jogadores: contar("jogadores"), jogos: contar("games") };
+  } catch (e) {
+    throw e.nosso ? e : new Error("Este ficheiro não é uma cópia do FutTrack.");
+  } finally {
+    teste?.close();
+  }
+}
+
+// Substitui todos os dados pelos da cópia (atualizando-a, se for de uma versão antiga).
+export async function importarCopia(bytes) {
+  lerCopia(bytes);
+  const anterior = db;
+  try {
+    db = new SQL.Database(bytes);
+    db.run("PRAGMA foreign_keys = ON;");
+    db.run(SCHEMA);
+    migrar();
+  } catch (e) {
+    db = anterior;
+    throw e;
+  }
+  anterior.close();
+  await guardar();
 }
