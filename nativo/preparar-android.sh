@@ -13,6 +13,7 @@ npx cap sync android
 # Versão: o nome vem do package.json; o número tem de subir sempre, para o Android aceitar a atualização.
 VERSAO=$(node -p "require('./package.json').version")
 CODIGO=${GITHUB_RUN_NUMBER:-1}
-GRADLE=$(ls android/app/build.gradle android/app/build.gradle.kts 2>/dev/null | head -1)
+GRADLE=android/app/build.gradle
+[ -f "$GRADLE" ] || GRADLE=android/app/build.gradle.kts
 sed -i -E "s/(versionCode( =)?) [0-9]+/\1 $CODIGO/; s/(versionName( =)?) \"[^\"]*\"/\1 \"$VERSAO\"/" "$GRADLE"
 grep -E "versionCode|versionName" "$GRADLE"
