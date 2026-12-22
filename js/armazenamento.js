@@ -77,7 +77,7 @@ const browser = {
 
 function windows() {
   const { fs, path, dialog } = tauri;
-  const base = { baseDir: fs.BaseDirectory.Document };
+  const base = { baseDir: (fs.BaseDirectory || path.BaseDirectory).Document };
   const ficheiro = `${PASTA}/${FICHEIRO}`;
   const hoje = () => new Date().toISOString().slice(0, 10);
   let copiaFeita = false;
@@ -148,8 +148,13 @@ function android() {
       }
     },
     async escrever(bytes) {
-      await Filesystem.writeFile({ path: `${FICHEIRO}.tmp`, data: base64(bytes), ...dir });
-      await Filesystem.rename({ from: `${FICHEIRO}.tmp`, to: FICHEIRO, directory: "DATA", toDirectory: "DATA" });
+      const data = base64(bytes);
+      await Filesystem.writeFile({ path: `${FICHEIRO}.tmp`, data, ...dir });
+      try {
+        await Filesystem.rename({ from: `${FICHEIRO}.tmp`, to: FICHEIRO, directory: "DATA", toDirectory: "DATA" });
+      } catch {
+        await Filesystem.writeFile({ path: FICHEIRO, data, ...dir });
+      }
     },
     local: () => "na memória da app",
     // Grava na cache e abre a janela de partilha do Android (Drive, Gmail, Ficheiros…).
