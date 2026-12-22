@@ -4,6 +4,8 @@
 // As imagens dos logotipos ficam num armazém à parte no IndexedDB, identificadas
 // pelo nome guardado na coluna `nome_imagem`.
 
+import { LUGARES, lugarParaPosicao } from "./lugares.js";
+
 const IDB_NAME = "futtrack";
 const IDB_VERSION = 1;
 const STORE_DB = "sqlite"; // guarda o ficheiro .sqlite inteiro
@@ -226,6 +228,60 @@ const MIGRACOES = [
       CREATE INDEX IF NOT EXISTS idx_eventos_jogo ON eventos (id_jogo, minuto, minuto_extra, id_evento);
     `);
   },
+  // 5: cada titular guarda o número do lugar (1 a 24, ver js/lugares.js) em vez de pos_x/pos_y;
+  //    nova tabela tatica (a tática da equipa: lugar com e sem bola e a função de cada jogador).
+  () => {
+    const titulares = consultar(
+      "SELECT id_evento, id_jogo, posicao, pos_x, pos_y FROM eventos WHERE tipo = 'titular' ORDER BY id_jogo, id_evento"
+    );
+    db.run(`
+      CREATE TABLE eventos_novo (
+        id_evento      INTEGER PRIMARY KEY AUTOINCREMENT,
+        id_jogo        INTEGER NOT NULL REFERENCES games(game_id) ON DELETE CASCADE,
+        tipo           TEXT    NOT NULL CHECK (tipo IN (${lista(TIPOS_EVENTO)})),
+        equipa         TEXT    CHECK (equipa IN ('nossa', 'adversario')),
+        participante1  INTEGER REFERENCES jogadores(id_jogador) ON DELETE SET NULL,
+        participante2  INTEGER REFERENCES jogadores(id_jogador) ON DELETE SET NULL,
+        posicao        TEXT,
+        minuto         INTEGER,
+        minuto_extra   INTEGER,
+        resultado      TEXT    CHECK (resultado IN ('golo', 'falhado', 'defendido', 'baliza', 'fora')),
+        lugar          INTEGER CHECK (lugar BETWEEN 1 AND ${LUGARES.length})  -- só no titular
+      );
+      INSERT INTO eventos_novo (id_evento, id_jogo, tipo, equipa, participante1, participante2, posicao, minuto, minuto_extra, resultado)
+        SELECT id_evento, id_jogo, tipo, equipa, participante1, participante2, posicao, minuto, minuto_extra, resultado FROM eventos;
+      DROP TABLE eventos;
+      ALTER TABLE eventos_novo RENAME TO eventos;
+      CREATE INDEX IF NOT EXISTS idx_eventos_jogo ON eventos (id_jogo, minuto, minuto_extra, id_evento);
+
+      CREATE TABLE tatica (
+        team_id         INTEGER NOT NULL REFERENCES equipas(team_id) ON DELETE CASCADE,
+        id_jogador      INTEGER NOT NULL REFERENCES jogadores(id_jogador) ON DELETE CASCADE,
+        lugar_com_bola  INTEGER CHECK (lugar_com_bola BETWEEN 1 AND ${LUGARES.length}),
+        lugar_sem_bola  INTEGER CHECK (lugar_sem_bola BETWEEN 1 AND ${LUGARES.length}),
+        funcao          TEXT    CHECK (funcao IS NULL OR length(funcao) <= 300),
+        PRIMARY KEY (team_id, id_jogador),
+        UNIQUE (team_id, lugar_com_bola),
+        UNIQUE (team_id, lugar_sem_bola)
+      );
+      -- No máximo 11 jogadores na tática de cada equipa.
+      CREATE TRIGGER tatica_maximo_11 BEFORE INSERT ON tatica
+      WHEN (SELECT COUNT(*) FROM tatica WHERE team_id = NEW.team_id) >= 11
+      BEGIN
+        SELECT RAISE(ABORT, 'A tática já tem 11 jogadores');
+      END;
+    `);
+    // Converte os sítios antigos no lugar mais perto (de preferência da mesma posição).
+    const porJogo = new Map();
+    for (const t of titulares) {
+      if (!porJogo.has(t.id_jogo)) porJogo.set(t.id_jogo, new Set());
+      const usados = porJogo.get(t.id_jogo);
+      const l = lugarParaPosicao(t.posicao || "MC", usados, t.pos_x, t.pos_y);
+      if (!l) continue;
+      usados.add(l.num);
+      db.run("UPDATE eventos SET lugar = ? WHERE id_evento = ?", [l.num, t.id_evento]);
+    }
+  },
 ];
 
 function migrar() {
@@ -351,11 +407,11 @@ function inserirJogo(jogo) {
 
 function inserirEvento(ev) {
   db.run(
-    `INSERT INTO eventos (id_jogo, tipo, equipa, participante1, participante2, posicao, minuto, minuto_extra, resultado, pos_x, pos_y)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO eventos (id_jogo, tipo, equipa, participante1, participante2, posicao, minuto, minuto_extra, resultado, lugar)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [ev.id_jogo, ev.tipo, ev.equipa ?? null, ev.participante1 ?? null, ev.participante2 ?? null,
      ev.posicao ?? null, ev.minuto ?? null, ev.minuto_extra ?? null, ev.resultado ?? null,
-     ev.pos_x ?? null, ev.pos_y ?? null]
+     ev.lugar ?? null]
   );
   return consultar("SELECT last_insert_rowid() AS id")[0].id;
 }
@@ -414,7 +470,7 @@ export async function criarJogoDetalhado(jogo, titulares, suplentes = []) {
     for (const t of titulares) {
       inserirEvento({
         id_jogo: id, tipo: "titular", equipa: "nossa", participante1: t.id_jogador,
-        posicao: t.posicao, pos_x: t.x ?? null, pos_y: t.y ?? null, minuto: 0,
+        posicao: t.posicao, lugar: t.lugar ?? null, minuto: 0,
       });
     }
     for (const id_jogador of suplentes) {
@@ -429,7 +485,7 @@ export async function criarJogoDetalhado(jogo, titulares, suplentes = []) {
 // Onze inicial do último jogo in depth da equipa (para o repetir num jogo novo).
 export function ultimoOnze(team_id) {
   return consultar(
-    `SELECT e.participante1 AS id_jogador, e.posicao, e.pos_x, e.pos_y
+    `SELECT e.participante1 AS id_jogador, e.posicao, e.lugar
        FROM eventos e
       WHERE e.tipo = 'titular' AND e.participante1 IS NOT NULL AND e.id_jogo = (
         SELECT game_id FROM games WHERE team_id = ? AND modo = 'detalhado'
@@ -623,6 +679,33 @@ export async function apagarJogador(id_jogador) {
   db.run("DELETE FROM jogadores WHERE id_jogador = ?", [id_jogador]); // as posições apagam-se em cascata
   await guardar();
   if (atual.nome_foto) await apagarImagem(atual.nome_foto);
+}
+
+// ---------- Tática da equipa ----------
+
+// [{ id_jogador, lugar_com_bola, lugar_sem_bola, funcao }] (no máximo 11)
+export function listarTatica(team_id) {
+  return consultar(
+    `SELECT t.id_jogador, t.lugar_com_bola, t.lugar_sem_bola, t.funcao
+       FROM tatica t JOIN jogadores j ON j.id_jogador = t.id_jogador
+      WHERE t.team_id = ?
+      ORDER BY t.lugar_com_bola IS NULL, t.lugar_com_bola`,
+    [team_id]
+  );
+}
+
+// Substitui a tática inteira da equipa.
+export async function guardarTatica(team_id, linhas) {
+  transacao(() => {
+    db.run("DELETE FROM tatica WHERE team_id = ?", [team_id]);
+    for (const l of linhas) {
+      db.run(
+        `INSERT INTO tatica (team_id, id_jogador, lugar_com_bola, lugar_sem_bola, funcao) VALUES (?, ?, ?, ?, ?)`,
+        [team_id, l.id_jogador, l.lugar_com_bola ?? null, l.lugar_sem_bola ?? null, l.funcao ? l.funcao.slice(0, 300) : null]
+      );
+    }
+  });
+  await guardar();
 }
 
 // ---------- Quadro tático ----------
