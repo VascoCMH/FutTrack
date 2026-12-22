@@ -1,8 +1,9 @@
 // Separador "Tactics board": campo com ímanes que se arrastam.
 // Cada equipa tem sempre pelo menos 18 ímanes. Os nossos usam os jogadores do plantel;
 // se o plantel tiver menos de 18, os restantes ímanes ficam sem nome.
-import { listarJogadores, obterQuadro, guardarQuadro, ultimoOnze, listarJogos } from "./db.js";
-import { el, corTexto, formatarData } from "./util.js";
+import { listarJogadores, obterQuadro, guardarQuadro, ultimoOnze, listarJogos, listarTatica } from "./db.js";
+import { el, corTexto, formatarData, corGuardaRedes, eGuardaRedes } from "./util.js";
+import { lugar as lugarNum } from "./lugares.js";
 import { FORMACOES } from "./formacoes.js";
 
 const IMANES_POR_EQUIPA = 18;
@@ -24,12 +25,15 @@ for (const sel of [selFormacao, selFormacaoAdv]) {
   sel.replaceChildren(...Object.keys(FORMACOES).map((f) => el("option", { value: f }, f)));
 }
 // Opção extra da nossa formação: o onze e os lugares do último jogo in depth.
+// Opções extra da nossa formação: o onze do último jogo in depth e a tática da equipa.
 const opcaoUltimo = el("option", { value: "ultimo" }, "Último onze");
-selFormacao.append(opcaoUltimo);
+const opcaoTatica = el("option", { value: "tatica" }, "Tática da equipa");
+selFormacao.append(opcaoTatica, opcaoUltimo);
 const btnUltimoOnze = document.getElementById("tatica-ultimo-onze");
+const btnUsarTatica = document.getElementById("tatica-usar-tatica");
 const textoUltimoOnze = document.getElementById("texto-ultimo-onze");
-const blocoUltimoOnze = document.getElementById("bloco-ultimo-onze");
 let onzeAnterior = []; // titulares do último jogo in depth
+let taticaEquipa = []; // linhas da tabela tatica
 
 let equipa = null;
 let jogadores = [];
@@ -77,10 +81,23 @@ function posicoesBanco(n, x) {
   return Array.from({ length: n }, (_, i) => ({ x, y: inicio + i * passo }));
 }
 
-// Coloca a nossa equipa na formação: escolhe para cada lugar o jogador com melhor nível.
-function formarNos(formacao) {
-  if (formacao === "ultimo" && formarUltimoOnze()) return;
-  const lugares = FORMACOES[formacao] || FORMACOES["4-3-3"];
+// ---------- Modos: padrão, a atacar e a defender ----------
+// Padrão: cada equipa no seu meio-campo. A atacar: temos a bola, a nossa equipa sobe (com a tática com bola)
+// e o adversário defende perto da sua baliza. A defender: o contrário (com a tática sem bola).
+//   d: profundidade de um jogador na sua formação, de 0 (a própria baliza) a ~50 (o meio-campo).
+const MODOS = {
+  padrao: { nos: (d) => d, adv: (d) => d, bola: 50 },
+  atacar: { nos: (d) => 5 + (d - 5) * 1.8, adv: (d) => 5 + (d - 5) * 0.85, bola: 75 },
+  defender: { nos: (d) => 5 + (d - 5) * 0.85, adv: (d) => 5 + (d - 5) * 1.8, bola: 25 },
+};
+const modo = () => MODOS[estado.modo] || MODOS.padrao;
+
+// Profundidade de um dos 24 lugares (lugares.js), na mesma escala das formações.
+const profundidade = (l) => 3 + l.x * 0.86;
+
+// Formação predefinida: escolhe para cada lugar o jogador com melhor nível.
+// Devolve [{ im, d, y, gr }].
+function daFormacao(lugares) {
   const livres = imanes.filter((i) => i.lado === "nos" && i.jogador);
   const semNome = imanes.filter((i) => i.lado === "nos" && !i.jogador);
   const escolhidos = new Array(lugares.length).fill(null);
@@ -106,45 +123,48 @@ function formarNos(formacao) {
     if (candidato) livres.splice(livres.indexOf(candidato), 1);
     escolhidos[k] = candidato || semNome.shift();
   });
-
-  lugares.forEach(([, x, y], k) => (estado.pos[escolhidos[k].id] = { x, y }));
-  estado.gr = escolhidos[0].id;
-  const banco = [...livres, ...semNome];
-  posicoesBanco(banco.length, -7).forEach((p, i) => (estado.pos[banco[i].id] = p));
+  return lugares.map(([pos, x, y], k) => ({ im: escolhidos[k], d: x, y, gr: pos === "GR" }));
 }
 
-// Põe em campo o onze do último jogo in depth, nos sítios onde jogou; os outros vão para o banco.
-// No jogo, pos_x vai de 0 (a nossa baliza) a 50 (o meio-campo); aqui o campo inteiro vai de 0 a 100.
-function formarUltimoOnze() {
-  const titulares = onzeAnterior
-    .map((t) => ({ t, im: imanes.find((i) => i.jogador?.id_jogador === t.id_jogador) }))
-    .filter((x) => x.im);
-  if (!titulares.length) return false;
-  estado.gr = null;
-  for (const { t, im } of titulares) {
-    estado.pos[im.id] = t.pos_x != null ? { x: 3 + t.pos_x * 0.86, y: t.pos_y } : posicaoPorDefeito(t.posicao);
-    if (t.posicao === "GR") estado.gr = im.id;
+// Jogadores nos lugares guardados (último onze ou tática): [{ id_jogador, lugar }].
+function dosLugares(lista) {
+  return lista
+    .map((t) => ({ t, im: imanes.find((i) => i.jogador?.id_jogador === t.id_jogador), l: lugarNum(t.lugar) }))
+    .filter((x) => x.im && x.l)
+    .map(({ im, l }) => ({ im, d: profundidade(l), y: l.y, gr: l.pos === "GR" }));
+}
+
+// Coloca a nossa equipa: formação predefinida, o último onze ou a tática da equipa.
+// A defender, a tática usa os lugares sem bola; nos outros modos, os lugares com bola.
+function formarNos(formacao) {
+  let colocados = null;
+  if (formacao === "ultimo") colocados = dosLugares(onzeAnterior);
+  else if (formacao === "tatica") {
+    const semBola = estado.modo === "defender";
+    colocados = dosLugares(taticaEquipa.map((t) => ({
+      id_jogador: t.id_jogador,
+      lugar: semBola ? t.lugar_sem_bola ?? t.lugar_com_bola : t.lugar_com_bola ?? t.lugar_sem_bola,
+    })));
   }
-  const emCampo = new Set(titulares.map((x) => x.im.id));
+  if (!colocados?.length) colocados = daFormacao(FORMACOES[formacao] || FORMACOES["4-3-3"]);
+
+  const m = modo();
+  estado.gr = null;
+  for (const c of colocados) {
+    estado.pos[c.im.id] = { x: m.nos(c.d), y: c.y };
+    if (c.gr) estado.gr = c.im.id;
+  }
+  const emCampo = new Set(colocados.map((c) => c.im.id));
   const banco = imanes.filter((i) => i.lado === "nos" && !emCampo.has(i.id));
   posicoesBanco(banco.length, -7).forEach((p, i) => (estado.pos[banco[i].id] = p));
-  return true;
-}
-
-// Jogos antigos sem sítio guardado: usa o lugar da posição na formação 4-3-3 (ou o centro).
-function posicaoPorDefeito(pos) {
-  for (const lugares of Object.values(FORMACOES)) {
-    const l = lugares.find(([p]) => p === pos);
-    if (l) return { x: l[1], y: l[2] };
-  }
-  return { x: 30, y: 50 };
 }
 
 // O adversário fica espelhado, na outra metade, a atacar para a esquerda.
 function formarAdv(formacao) {
   const lugares = FORMACOES[formacao] || FORMACOES["4-3-3"];
   const adv = imanes.filter((i) => i.lado === "adv");
-  lugares.forEach(([, x, y], k) => (estado.pos[adv[k].id] = { x: 100 - x, y: 100 - y }));
+  const m = modo();
+  lugares.forEach(([, x, y], k) => (estado.pos[adv[k].id] = { x: 100 - m.adv(x), y: 100 - y }));
   estado.grAdv = adv[0].id;
   const banco = adv.slice(lugares.length);
   posicoesBanco(banco.length, 107).forEach((p, i) => (estado.pos[banco[i].id] = p));
@@ -154,6 +174,7 @@ function estadoNovo() {
   return {
     formacao: "4-3-3",
     formacaoAdv: "4-3-3",
+    modo: "padrao",
     corAdv1: "#e8590c",
     corAdv2: "#111111",
     pos: {},
@@ -167,18 +188,6 @@ function estadoNovo() {
 }
 
 // ---------- Desenho ----------
-
-// Escolhe a cor do guarda-redes que mais se distingue da cor da equipa.
-function corGuardaRedes(corEquipa, opcoes) {
-  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const [r, g, b] = rgb(corEquipa);
-  return opcoes
-    .map((c) => {
-      const [r2, g2, b2] = rgb(c);
-      return [c, (r - r2) ** 2 + (g - g2) ** 2 + (b - b2) ** 2];
-    })
-    .sort((a, b) => b[1] - a[1])[0][0];
-}
 
 function svgCampo() {
   // Linhas de um campo de 105 × 68 m. Na vertical roda-se para a nossa baliza ficar em baixo.
@@ -236,7 +245,8 @@ function desenhar() {
   quadro.style.setProperty("--adv2", estado.corAdv2);
 
   const elementos = imanes.map((im) => {
-    const gr = im.id === estado.gr || im.id === estado.grAdv;
+    // Guarda-redes: o que está na baliza e todos os que são Naturais na baliza (equipamento de guarda-redes).
+    const gr = im.id === estado.gr || im.id === estado.grAdv || (im.lado === "nos" && eGuardaRedes(im.jogador));
     const nome = nomeIman(im);
     const e = el(
       "div",
@@ -576,14 +586,38 @@ for (const input of [corAdv1, corAdv2]) {
     desenhar();
   });
 }
-btnUltimoOnze.addEventListener("click", () => {
-  estado.formacao = "ultimo";
-  selFormacao.value = "ultimo";
-  formarNos("ultimo");
+function usarFormacao(f) {
+  estado.formacao = f;
+  selFormacao.value = f;
+  formarNos(f);
   guardar();
   desenhar();
   fecharOpcoes();
-});
+}
+btnUltimoOnze.addEventListener("click", () => usarFormacao("ultimo"));
+btnUsarTatica.addEventListener("click", () => usarFormacao("tatica"));
+
+// Modo: padrão, a atacar ou a defender. Muda as duas equipas (e a bola) de sítio.
+const botoesModo = [...document.querySelectorAll(".modo-quadro")];
+function marcarModo() {
+  for (const b of botoesModo) {
+    const ativo = b.dataset.modo === (estado.modo || "padrao");
+    b.classList.toggle("ativo", ativo);
+    b.setAttribute("aria-checked", ativo);
+  }
+}
+for (const b of botoesModo) {
+  b.setAttribute("role", "radio");
+  b.addEventListener("click", () => {
+    estado.modo = b.dataset.modo;
+    formarNos(estado.formacao);
+    formarAdv(estado.formacaoAdv);
+    estado.bola = { x: modo().bola, y: 50 };
+    marcarModo();
+    guardar();
+    desenhar();
+  });
+}
 
 // Em ecrãs estreitos as opções abrem por cima do quadro.
 const lateral = document.getElementById("lateral-tatica");
@@ -602,7 +636,7 @@ document.addEventListener("pointerdown", (e) => {
 
 document.getElementById("tatica-repor").addEventListener("click", () => {
   estado.pos = {};
-  estado.bola = { x: 50, y: 50 };
+  estado.bola = { x: modo().bola, y: 50 };
   formarNos(estado.formacao);
   formarAdv(estado.formacaoAdv);
   guardar();
@@ -642,9 +676,13 @@ export async function mostrarTatica(eq) {
   imanes = [...nos, ...adv];
 
   onzeAnterior = ultimoOnze(equipa.team_id);
+  taticaEquipa = listarTatica(equipa.team_id);
   const jogoAnterior = listarJogos(equipa.team_id).find((j) => j.modo === "detalhado");
-  blocoUltimoOnze.hidden = !onzeAnterior.length;
+  btnUltimoOnze.hidden = !onzeAnterior.length;
+  textoUltimoOnze.hidden = !onzeAnterior.length;
   opcaoUltimo.hidden = opcaoUltimo.disabled = !onzeAnterior.length;
+  btnUsarTatica.hidden = !taticaEquipa.length;
+  opcaoTatica.hidden = opcaoTatica.disabled = !taticaEquipa.length;
   if (jogoAnterior) {
     const { dia, mes, ano } = formatarData(jogoAnterior.data);
     textoUltimoOnze.textContent = `Do jogo com ${jogoAnterior.nome_adversario}, ${dia} ${mes} ${ano}.`;
@@ -653,6 +691,8 @@ export async function mostrarTatica(eq) {
 
   estado = obterQuadro(equipa.team_id) || estadoNovo();
   if (estado.formacao === "ultimo" && !onzeAnterior.length) estado.formacao = "4-3-3";
+  if (estado.formacao === "tatica" && !taticaEquipa.length) estado.formacao = "4-3-3";
+  estado.modo ||= "padrao";
   estado.desenhos ||= [];
   const ids = new Set(imanes.map((i) => i.id));
   estado.destaques = (estado.destaques || []).filter((id) => ids.has(id));
@@ -674,6 +714,7 @@ export async function mostrarTatica(eq) {
   }
 
   selFormacao.value = estado.formacao;
+  marcarModo();
   selFormacaoAdv.value = estado.formacaoAdv;
   corAdv1.value = estado.corAdv1;
   corAdv2.value = estado.corAdv2;

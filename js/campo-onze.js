@@ -1,31 +1,16 @@
 // Meio-campo com os lugares do onze (para escolher os titulares e para ver quem está em campo).
-import { el, corTexto } from "./util.js";
+import { el, camisolaJogador } from "./util.js";
 import { POSICOES, NIVEIS } from "./posicoes.js";
 import { nomeMostrado } from "./vista-plantel.js";
+import { lugar as lugarNum } from "./lugares.js";
 
 // x (0 = a nossa baliza, 50 = meio-campo) passa a "top"; y (largura) passa a "left".
 function topo(x) {
   return 92 - (Math.min(x, 50) / 50) * 84;
 }
 
-// Todos os lugares possíveis para escolher o onze (como no Football Manager): 5 colunas por linha.
-//   x, y: sítio guardado no evento "titular" (x de 0, a nossa baliza, a 50; y de 0 a 100, a largura)
-//   top: altura da linha no campo de escolha (em %)
-const LINHAS = [
-  { x: 49, top: 9, lugares: [[null], ["PL"], ["PL"], ["PL"], [null]] },
-  { x: 40, top: 25, lugares: [["MOE"], ["MOC"], ["MOC"], ["MOC"], ["MOD"]] },
-  { x: 31, top: 41, lugares: [["ME"], ["MC"], ["MC"], ["MC"], ["MD"]] },
-  { x: 22, top: 57, lugares: [["ALE"], ["MDC"], ["MDC"], ["MDC"], ["ALD"]] },
-  { x: 13, top: 73, lugares: [["DE"], ["DC"], ["DC"], ["DC"], ["DD"]] },
-  { x: 3, top: 89, lugares: [[null], [null], ["GR"], [null], [null]] },
-];
-const COLUNAS = [10, 30, 50, 70, 90];
-
-export const LUGARES_ONZE = LINHAS.flatMap((linha) =>
-  linha.lugares
-    .map(([pos], k) => (pos ? { id: `${pos}-${COLUNAS[k]}`, pos, x: linha.x, y: COLUNAS[k], top: linha.top } : null))
-    .filter(Boolean)
-);
+// Os 24 lugares da grelha de escolha do onze estão em lugares.js (cada um com o número de 1 a 24).
+export { LUGARES as LUGARES_ONZE } from "./lugares.js";
 
 export function nivelNaPosicao(jogador, pos) {
   return jogador?.posicoes?.find((p) => p.posicao === pos)?.nivel || 0;
@@ -59,11 +44,7 @@ export function campoOnze(lugares, { equipa, ativo = null, aoClicar = null, most
     };
     const filhos = [
       j
-        ? el(
-            "span",
-            { class: "camisola", "--cor1": equipa.cor_principal, "--cor2": equipa.cor_secundaria, "--texto": corTexto(equipa.cor_principal) },
-            j.numero ?? "–"
-          )
+        ? camisolaJogador(equipa, j)
         : el("span", { class: "lugar-vazio" }, "+"),
       mostrarNivel && j ? el("span", { class: `nivel-lugar nivel-${nivel}`, title: nivel ? NIVEIS[nivel] : "Fora de posição" }) : null,
       el("span", { class: "lugar-pos" }, l.pos),
@@ -109,14 +90,15 @@ export function afastar(lugares) {
   return todos;
 }
 
-// Lugares do onze inicial a partir dos eventos "titular" (com as coordenadas onde foram postos).
+// Lugares do onze inicial a partir dos eventos "titular" (cada um com o número do lugar onde foi posto).
 export function lugaresTitulares(titulares, jogadores) {
   return afastar(
     titulares
       .filter((ev) => jogadores.get(ev.participante1))
       .map((ev) => {
         const pos = ev.posicao || "MC";
-        const c = ev.pos_x != null ? { x: ev.pos_x, y: ev.pos_y } : lugarPorDefeito(pos);
+        const l = ev.lugar != null ? lugarNum(ev.lugar) : null;
+        const c = l ? { x: l.x, y: l.y } : lugarPorDefeito(pos);
         return { pos, x: c.x, y: c.y, jogador: jogadores.get(ev.participante1) };
       })
   );

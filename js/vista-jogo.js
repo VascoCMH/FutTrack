@@ -10,7 +10,7 @@ import {
   terminarJogo,
   apagarJogo,
 } from "./db.js";
-import { el, corTexto, formatarData } from "./util.js";
+import { el, corTexto, formatarData, camisolaJogador } from "./util.js";
 import { nomeMostrado } from "./vista-plantel.js";
 import { TIPOS, iconeEvento, textoMinuto, lerMinuto, equipaDoGolo, RESULTADOS_PENALTI, RESULTADOS_REMATE, eRemate, eRemateBaliza } from "./eventos.js";
 import { campoOnze, lugaresTitulares } from "./campo-onze.js";
@@ -259,11 +259,7 @@ function linhaBanco(j, h) {
   return el(
     "li",
     { class: `linha-onze${x?.entradas.length ? " entrou" : ""}${x?.vermelho ? " expulso" : ""}` },
-    el(
-      "span",
-      { class: "camisola", "--cor1": equipa.cor_principal, "--cor2": equipa.cor_secundaria, "--texto": corTexto(equipa.cor_principal) },
-      j.numero ?? "–"
-    ),
+    camisolaJogador(equipa, j),
     el("span", { class: "nome-onze" }, nomeMostrado(j)),
     el("span", { class: "simbolos-banco" }, ...simbolosAtaque(j.id_jogador, h), ...simbolosJogador(j.id_jogador, h, true))
   );
@@ -593,11 +589,7 @@ function mostrarPasso() {
       const b = el(
         "button",
         { type: "button", class: "escolha-jogador" },
-        el(
-          "span",
-          { class: "camisola", "--cor1": equipa.cor_principal, "--cor2": equipa.cor_secundaria, "--texto": corTexto(equipa.cor_principal) },
-          j.numero ?? "–"
-        ),
+        camisolaJogador(equipa, j),
         el("span", { class: "nome-escolha" }, nomeMostrado(j))
       );
       b.addEventListener("click", () => escolher(j.id_jogador));

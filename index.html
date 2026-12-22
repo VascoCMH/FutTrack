@@ -45,6 +45,7 @@
       <nav class="separadores" aria-label="Secções da equipa">
         <a id="sep-jogos" class="separador">Jogos</a>
         <a id="sep-plantel" class="separador">Plantel</a>
+        <a id="sep-plano" class="separador">Tática</a>
         <a id="sep-tatica" class="separador">Tactics board</a>
       </nav>
     </header>
@@ -80,6 +81,33 @@
       <aside class="destaques-plantel" aria-label="Destaques do plantel">
         <div id="destaques-plantel" class="lista-destaques"></div>
       </aside>
+    </main>
+
+    <main id="secao-plano" class="conteudo-equipa conteudo-plano" hidden>
+      <section class="painel">
+        <div class="painel-titulo">
+          <h2>Tática</h2>
+          <span id="contagem-plano" class="contagem"></span>
+          <button id="btn-plano-limpar" type="button" class="btn secundario pequeno">Limpar tática</button>
+        </div>
+        <nav class="abas-plano" role="tablist" aria-label="Fases da tática">
+          <button type="button" role="tab" class="aba-plano" data-fase="com">Com bola</button>
+          <button type="button" role="tab" class="aba-plano" data-fase="sem">Sem bola</button>
+          <button type="button" role="tab" class="aba-plano" data-fase="funcoes">Funções</button>
+        </nav>
+        <div id="plano-grelha" class="onze-grelha plano-grelha">
+          <div id="plano-campo" class="campo-escolha"></div>
+          <div class="coluna-escolha">
+            <p id="plano-dica" class="nota dica-onze"></p>
+            <ul id="plano-lista" class="lista-escolha"></ul>
+          </div>
+        </div>
+        <div id="plano-funcoes" class="plano-funcoes" hidden>
+          <p class="nota">A função de cada jogador na tática: o que tem de fazer, com e sem bola (até 300 caracteres).</p>
+          <p id="sem-funcoes" class="estado pequeno" hidden>Ainda não há jogadores na tática. Põe-nos em <strong>Com bola</strong> ou <strong>Sem bola</strong>.</p>
+          <ol id="lista-funcoes" class="lista-funcoes"></ol>
+        </div>
+      </section>
     </main>
 
     <main id="secao-tatica" class="conteudo-tatica" hidden>
@@ -119,8 +147,17 @@
         <div id="quadro" class="quadro" aria-label="Quadro tático"></div>
       </div>
       <aside id="lateral-tatica" class="lateral-tatica" aria-label="Opções do quadro">
+        <div class="controlo">
+          <span>Momento do jogo</span>
+          <div class="modos-quadro" role="radiogroup" aria-label="Momento do jogo">
+            <button type="button" class="modo-quadro" data-modo="padrao" title="Cada equipa no seu meio-campo">Padrão</button>
+            <button type="button" class="modo-quadro" data-modo="atacar" title="Temos a bola: a nossa equipa sobe com a tática com bola">Atacar</button>
+            <button type="button" class="modo-quadro" data-modo="defender" title="O adversário tem a bola: a nossa equipa recua com a tática sem bola">Defender</button>
+          </div>
+        </div>
         <div id="bloco-ultimo-onze" class="bloco-ultimo-onze">
-          <button id="tatica-ultimo-onze" type="button" class="btn primario">Usar o último onze e tática</button>
+          <button id="tatica-usar-tatica" type="button" class="btn primario">Usar a tática</button>
+          <button id="tatica-ultimo-onze" type="button" class="btn secundario">Usar o último onze</button>
           <p id="texto-ultimo-onze" class="dica-tatica"></p>
         </div>
         <label class="controlo">
@@ -422,6 +459,7 @@
           <div class="barra-onze">
             <span id="contagem-onze" class="contagem-onze"></span>
             <div class="botoes-onze">
+              <button type="button" id="btn-onze-tatica" class="btn secundario pequeno">Usar a tática</button>
               <button type="button" id="btn-onze-ultimo" class="btn secundario pequeno">Repetir o último onze</button>
               <button type="button" id="btn-onze-limpar" class="btn secundario pequeno">Limpar</button>
             </div>

@@ -306,6 +306,7 @@ a.equipa:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px
 
 .separadores { display: flex; gap: 4px; justify-self: end; align-self: end; }
 .separador {
+  white-space: nowrap;
   padding: 8px 12px;
   font-size: 12px;
   font-weight: 700;
@@ -620,7 +621,8 @@ a.equipa:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px
   .numero .valor { font-size: 16px; }
   .cabecalho-equipa { grid-template-columns: auto 1fr; padding-left: 12px; padding-right: 12px; }
   .cabecalho-equipa .voltar span { display: none; }
-  .separadores { grid-column: 1 / -1; justify-self: start; }
+  .separadores { grid-column: 1 / -1; justify-self: start; gap: 2px; max-width: 100%; }
+  .separador { padding: 8px 8px; font-size: 11px; letter-spacing: 0.5px; white-space: nowrap; }
   .identidade h1 { font-size: 17px; }
   .linha-campos { flex-direction: column; gap: 0; }
 }
@@ -2004,3 +2006,65 @@ button.lugar:hover { background: rgba(255, 255, 255, 0.12); }
 }
 
 [hidden] { display: none !important; }
+
+/* =====================================================================
+   Tática da equipa (com bola, sem bola e funções)
+   ===================================================================== */
+
+.conteudo-plano .painel-titulo .btn { margin-left: auto; }
+.conteudo-plano .painel-titulo .contagem { margin-left: 10px; }
+.abas-plano {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  margin: 12px 16px;
+  padding: 4px;
+  background: var(--superficie-2);
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+}
+.aba-plano {
+  padding: 9px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.aba-plano:hover { color: var(--texto); }
+.aba-plano.ativa { background: var(--superficie); color: var(--texto); box-shadow: inset 0 -2px 0 var(--destaque); }
+.plano-grelha { padding: 0 16px; }
+.pos-chip.aviso { color: #ffd34d; background: rgba(255, 211, 77, 0.14); }
+
+.plano-funcoes { padding: 0 16px 16px; }
+.lista-funcoes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.linha-funcao { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: start; padding: 10px 12px; background: var(--superficie-2); border: 1px solid var(--linha); border-radius: 12px; }
+.corpo-funcao { display: grid; gap: 6px; min-width: 0; }
+.cab-funcao { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 14px; }
+.fase-chip { font-size: 12px; color: var(--texto-suave); }
+.fase-chip strong { color: #8fe3a9; }
+.resto-funcao { margin-left: auto; font-size: 11px; color: var(--texto-suave); font-variant-numeric: tabular-nums; }
+.texto-funcao {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 54px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--texto);
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.texto-funcao:focus { outline: 2px solid var(--destaque); outline-offset: -1px; }
+
+/* Tactics board: momento do jogo (padrão, a atacar, a defender) */
+.modos-quadro { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 3px; background: var(--superficie-2); border: 1px solid var(--linha); border-radius: 10px; }
+.modo-quadro { padding: 7px 4px; border: 0; border-radius: 7px; background: none; color: var(--texto-suave); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.modo-quadro:hover { color: var(--texto); }
+.modo-quadro.ativo { background: var(--destaque); color: #06210f; }

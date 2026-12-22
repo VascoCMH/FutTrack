@@ -20,6 +20,37 @@ export function corTexto(hex) {
   return lum > 0.4 ? "#0b0f0c" : "#ffffff";
 }
 
+// Cor do equipamento de guarda-redes: a das opções que mais se distingue da cor da equipa.
+export function corGuardaRedes(corEquipa, opcoes = ["#39d353", "#1ea7e1", "#facc15", "#e879f9"]) {
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [r, g, b] = rgb(corEquipa);
+  return opcoes
+    .map((c) => {
+      const [r2, g2, b2] = rgb(c);
+      return [c, (r - r2) ** 2 + (g - g2) ** 2 + (b - b2) ** 2];
+    })
+    .sort((a, b) => b[1] - a[1])[0][0];
+}
+
+// Guarda-redes de raiz: Natural (nível 4) na baliza. Usa sempre o equipamento de guarda-redes.
+export function eGuardaRedes(jogador) {
+  return !!jogador?.posicoes?.some((p) => p.posicao === "GR" && p.nivel === 4);
+}
+
+// Cores da camisola de um jogador: as da equipa, ou o equipamento de guarda-redes.
+export function coresCamisola(equipa, jogador = null) {
+  if (eGuardaRedes(jogador)) {
+    const gr = corGuardaRedes(equipa.cor_principal);
+    return { "--cor1": gr, "--cor2": "#111111", "--texto": corTexto(gr) };
+  }
+  return { "--cor1": equipa.cor_principal, "--cor2": equipa.cor_secundaria, "--texto": corTexto(equipa.cor_principal) };
+}
+
+// Camisola com o número do jogador.
+export function camisolaJogador(equipa, jogador, classe = "camisola") {
+  return el("span", { class: classe, ...coresCamisola(equipa, jogador) }, jogador?.numero ?? "–");
+}
+
 // Cria o círculo do logotipo (imagem ou iniciais nas cores da equipa).
 export function elementoLogo(nome, cor1, cor2, urlLogo, classe = "logo") {
   const logo = document.createElement("div");
