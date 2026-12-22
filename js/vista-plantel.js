@@ -1,7 +1,7 @@
 // Separador "Plantel": lista de jogadores, ficha de cada jogador e formulário de novo jogador.
 import { listarJogadores, obterJogador, criarJogador, atualizarJogador, apagarJogador, obterImagem, listarEventosEquipa } from "./db.js";
 import { estatisticasJogadores, estatisticasVazias } from "./estatisticas.js";
-import { el, corTexto, iniciais, UrlsImagens } from "./util.js";
+import { el, corTexto, iniciais, UrlsImagens, camisolaJogador } from "./util.js";
 import { campoPosicoes, legendaNiveis, resumoPosicoes, nomePosicao, NIVEIS, ORDEM } from "./posicoes.js";
 import { ligarZonaImagem } from "./zona-imagem.js";
 
@@ -141,17 +141,8 @@ export function nomeMostrado(j) {
   return j.alcunha || j.nome_jogador;
 }
 
-function camisola(numero) {
-  return el(
-    "span",
-    {
-      class: "camisola",
-      "--cor1": equipa.cor_principal,
-      "--cor2": equipa.cor_secundaria,
-      "--texto": corTexto(equipa.cor_principal),
-    },
-    numero ?? "–"
-  );
+function camisola(j) {
+  return camisolaJogador(equipa, j);
 }
 
 function fotoJogador(j, url, classe = "foto-jogador") {
@@ -175,7 +166,7 @@ export async function mostrarPlantel(eq) {
       const botao = el(
         "button",
         { class: "linha-jogador", type: "button", "aria-label": `Ver ficha de ${nomeMostrado(j)}` },
-        camisola(j.numero),
+        camisola(j),
         fotoJogador(j, url),
         el(
           "span",

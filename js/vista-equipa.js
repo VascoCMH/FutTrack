@@ -8,16 +8,18 @@ import {
   criarJogoDetalhado,
   listarJogadores,
   ultimoOnze,
+  listarTatica,
   listarCompeticoes,
   listarAdversarios,
 } from "./db.js";
 import { el, elementoLogo, corTexto, formatarData, hojeISO, UrlsImagens } from "./util.js";
 import { mostrarPlantel } from "./vista-plantel.js";
 import { mostrarTatica } from "./vista-tatica.js";
+import { mostrarPlano } from "./vista-plano.js";
 import { editarEquipa } from "./vista-equipas.js";
 import { nomeMostrado } from "./vista-plantel.js";
-import { nomePosicao, NIVEIS, legendaNiveis } from "./posicoes.js";
-import { nivelNaPosicao, LUGARES_ONZE } from "./campo-onze.js";
+import { criarEscolhaOnze } from "./escolha-onze.js";
+import { lugar as lugarNum, lugarParaPosicao } from "./lugares.js";
 import { lerMinuto } from "./eventos.js";
 
 const urls = new UrlsImagens();
@@ -186,10 +188,12 @@ const sepJogos = document.getElementById("sep-jogos");
 const sepPlantel = document.getElementById("sep-plantel");
 const sepTatica = document.getElementById("sep-tatica");
 const secaoTatica = document.getElementById("secao-tatica");
+const sepPlano = document.getElementById("sep-plano");
+const secaoPlano = document.getElementById("secao-plano");
 const btnNovoJogo = document.getElementById("btn-novo-jogo");
 const btnNovoJogador = document.getElementById("btn-novo-jogador");
 
-// separador: "jogos", "plantel" ou "tatica"
+// separador: "jogos", "plantel", "tatica" (a tática da equipa) ou "quadro" (o Tactics board)
 export async function mostrarEquipa(team_id, separador = "jogos") {
   const equipa = obterEquipa(team_id);
   if (!equipa) {
@@ -212,11 +216,13 @@ export async function mostrarEquipa(team_id, separador = "jogos") {
 
   sepJogos.href = `#/equipa/${equipa.team_id}`;
   sepPlantel.href = `#/equipa/${equipa.team_id}/plantel`;
-  sepTatica.href = `#/equipa/${equipa.team_id}/tatica`;
+  sepPlano.href = `#/equipa/${equipa.team_id}/tatica`;
+  sepTatica.href = `#/equipa/${equipa.team_id}/quadro`;
   const secoes = {
     jogos: [sepJogos, secaoJogos, btnNovoJogo],
     plantel: [sepPlantel, secaoPlantel, btnNovoJogador],
-    tatica: [sepTatica, secaoTatica, null],
+    tatica: [sepPlano, secaoPlano, null],
+    quadro: [sepTatica, secaoTatica, null],
   };
   for (const [nome, [sep, secao, fab]] of Object.entries(secoes)) {
     const ativo = nome === separador;
@@ -227,10 +233,11 @@ export async function mostrarEquipa(team_id, separador = "jogos") {
   }
 
   // No Tactics board a página não faz scroll: o quadro ocupa o espaço que sobra.
-  document.body.classList.toggle("sem-scroll", separador === "tatica");
+  document.body.classList.toggle("sem-scroll", separador === "quadro");
 
   if (separador === "plantel") await mostrarPlantel(equipa);
-  else if (separador === "tatica") await mostrarTatica(equipa);
+  else if (separador === "tatica") await mostrarPlano(equipa);
+  else if (separador === "quadro") await mostrarTatica(equipa);
   else desenharJogos();
 }
 
@@ -313,6 +320,7 @@ const passoOnze = document.getElementById("passo-onze");
 const passoSuplentes = document.getElementById("passo-suplentes");
 const contagemOnze = document.getElementById("contagem-onze");
 const btnOnzeUltimo = document.getElementById("btn-onze-ultimo");
+const btnOnzeTatica = document.getElementById("btn-onze-tatica");
 const campoEscolha = document.getElementById("campo-escolha");
 const listaEscolha = document.getElementById("lista-escolha");
 const dicaOnze = document.getElementById("dica-onze");
@@ -326,8 +334,6 @@ let adversariosConhecidos = [];
 let plantel = [];
 let modo = null; // "simples" ou "detalhado"
 let passo = "dados"; // in depth: "dados", "onze" ou "suplentes"
-let ocupados = new Map(); // onze: id do lugar -> jogador
-let jogadorSel = null; // jogador escolhido na lista (ou no campo), à espera de um lugar
 let suplentesDesmarcados = new Set(); // jogadores que não vão para o banco
 // Escolhas de cada golo/expulsão, guardadas para não se perderem quando o número muda.
 let infoGolos = [];
@@ -496,175 +502,46 @@ function eventosSimples(jogo) {
 
 const MAX_ONZE = 11;
 
+const escolhaOnze = criarEscolhaOnze({
+  campo: campoEscolha,
+  lista: listaEscolha,
+  dica: dicaOnze,
+  contagem: contagemOnze,
+  plantel: () => plantel,
+  equipa: () => equipaAtual,
+  max: MAX_ONZE,
+  textos: { vazio: "O plantel está vazio. Podes começar o jogo na mesma; os eventos ficam sem jogador." },
+});
+
 function emCampoIds() {
-  return new Set([...ocupados.values()].map((j) => j.id_jogador));
+  return new Set([...escolhaOnze.ocupados().values()].map((j) => j.id_jogador));
 }
 
-function lugarDe(id_jogador) {
-  for (const [lugar, j] of ocupados) if (j.id_jogador === id_jogador) return lugar;
-  return null;
-}
-
-function camisolaOnze(j) {
-  return el(
-    "span",
-    { class: "camisola", "--cor1": equipaAtual.cor_principal, "--cor2": equipaAtual.cor_secundaria, "--texto": corTexto(equipaAtual.cor_principal) },
-    j.numero ?? "–"
-  );
-}
-
-function clicarLugar(lugar) {
-  const ocupante = ocupados.get(lugar.id);
-  if (jogadorSel) {
-    const origem = lugarDe(jogadorSel.id_jogador);
-    if (origem === lugar.id) {
-      jogadorSel = null;
-    } else {
-      if (!origem && !ocupante && ocupados.size >= MAX_ONZE) {
-        dicaOnze.textContent = "Já há 11 jogadores no onze. Tira um ou escolhe um lugar ocupado para trocar.";
-        return;
-      }
-      // Se o jogador já estava noutro lugar, troca com quem lá estava.
-      if (origem) {
-        ocupados.delete(origem);
-        if (ocupante) ocupados.set(origem, ocupante);
-      }
-      ocupados.set(lugar.id, jogadorSel);
-      jogadorSel = null;
-    }
-  } else if (ocupante) {
-    jogadorSel = ocupante; // escolher quem está no campo para o mudar de lugar
-  } else {
-    dicaOnze.textContent = "Escolhe primeiro um jogador na lista.";
-    return;
-  }
-  desenharOnze();
-}
-
-function desenharCampoEscolha() {
-  const campo = el(
-    "div",
-    { class: `campo-grelha${jogadorSel ? " a-escolher" : ""}` },
-    el("div", { class: "co-meio" }),
-    el("div", { class: "co-circulo" }),
-    el("div", { class: "co-area" }),
-    el("div", { class: "co-pequena-area" }),
-    el("div", { class: "co-baliza" })
-  );
-  for (const lugar of LUGARES_ONZE) {
-    const j = ocupados.get(lugar.id);
-    // Cor do lugar: nível do jogador escolhido nessa posição; sem escolha, nível de quem lá está.
-    const ref = jogadorSel || j;
-    const nivel = ref ? nivelNaPosicao(ref, lugar.pos) : null;
-    const filhos = j
-      ? [
-          camisolaOnze(j),
-          el(
-            "span",
-            { class: "caixa-lugar" },
-            el("span", { class: `faixa-pos nivel-${nivelNaPosicao(j, lugar.pos)}` }, lugar.pos),
-            el("span", { class: "nome-lugar" }, nomeMostrado(j))
-          ),
-        ]
-      : [el("span", { class: "caixa-lugar" }, el("span", { class: "mais-lugar" }, "+"))];
-    const b = el(
-      "button",
-      {
-        type: "button",
-        class: `lugar-grelha${j ? " ocupado" : ""}${jogadorSel && j === jogadorSel ? " escolhido" : ""}`,
-        "data-nivel": jogadorSel ? String(nivel) : "",
-        "--l": `${lugar.y}%`,
-        "--t": `${lugar.top}%`,
-        title: `${nomePosicao(lugar.pos)}${j ? ": " + nomeMostrado(j) : ""}${jogadorSel ? ` · ${nomeMostrado(jogadorSel)}: ${nivel ? NIVEIS[nivel] : "não joga aqui"}` : ""}`,
-        "aria-label": `${nomePosicao(lugar.pos)}${j ? ", " + nomeMostrado(j) : ", vazio"}`,
-      },
-      ...filhos
-    );
-    b.addEventListener("click", () => clicarLugar(lugar));
-    campo.append(b);
-  }
-  const legenda = legendaNiveis();
-  legenda.append(el("span", { class: "item-legenda" }, el("span", { class: "ponto-legenda nivel-0" }), "Não joga"));
-  campoEscolha.replaceChildren(campo, legenda);
-}
-
-function desenharOnze() {
-  desenharCampoEscolha();
-  contagemOnze.textContent = `${ocupados.size}/${MAX_ONZE} no onze`;
-
-  if (jogadorSel) {
-    const noCampo = lugarDe(jogadorSel.id_jogador);
-    const filhos = [
-      noCampo
-        ? `${nomeMostrado(jogadorSel)}: carrega noutro lugar para o mudar (num lugar ocupado, trocam).`
-        : `${nomeMostrado(jogadorSel)}: carrega no lugar do campo onde vai jogar.`,
-    ];
-    if (noCampo) {
-      const tirar = el("button", { type: "button", class: "btn secundario pequeno" }, "Tirar do onze");
-      tirar.addEventListener("click", () => {
-        ocupados.delete(noCampo);
-        jogadorSel = null;
-        desenharOnze();
-      });
-      filhos.push(" ", tirar);
-    }
-    dicaOnze.replaceChildren(...filhos);
-  } else {
-    dicaOnze.textContent = "Escolhe um jogador e depois o lugar no campo. As cores mostram onde ele joga melhor.";
-  }
-
-  const usados = emCampoIds();
-  listaEscolha.replaceChildren(
-    ...plantel.map((j) => {
-      const lugar = lugarDe(j.id_jogador);
-      const b = el(
-        "button",
-        {
-          type: "button",
-          class: `chip-jogador${jogadorSel === j ? " escolhido" : ""}${usados.has(j.id_jogador) ? " no-onze" : ""}`,
-          "aria-pressed": String(jogadorSel === j),
-        },
-        el("span", { class: "num-chip" }, j.numero ?? "–"),
-        el("span", { class: "nome-chip" }, nomeMostrado(j)),
-        lugar ? el("span", { class: "pos-chip" }, LUGARES_ONZE.find((l) => l.id === lugar).pos) : null
-      );
-      b.addEventListener("click", () => {
-        jogadorSel = jogadorSel === j ? null : j;
-        desenharOnze();
-      });
-      return el("li", {}, b);
-    })
-  );
-  if (!plantel.length) listaEscolha.append(el("li", { class: "nota" }, "O plantel está vazio. Podes começar o jogo na mesma; os eventos ficam sem jogador."));
-}
-
-// Repete o onze do último jogo in depth: cada jogador vai para o lugar livre mais perto de onde jogou.
-btnOnzeUltimo.addEventListener("click", () => {
+// Põe jogadores nos lugares guardados (ou, se o lugar já estiver ocupado, no mais adequado para a posição).
+//   lista: [{ id_jogador, lugar, posicao }]
+function encherOnze(lista) {
   const porId = new Map(plantel.map((j) => [j.id_jogador, j]));
-  ocupados = new Map();
-  for (const t of ultimoOnze(equipaAtual.team_id)) {
+  const novos = new Map();
+  for (const t of lista) {
     const j = porId.get(t.id_jogador);
-    if (!j || ocupados.size >= MAX_ONZE) continue;
-    const livres = LUGARES_ONZE.filter((l) => !ocupados.has(l.id));
-    const dist = (l) =>
-      (l.pos === t.posicao ? 0 : 1000) + (t.pos_x != null ? (l.x - t.pos_x) ** 2 + ((l.y - t.pos_y) * 0.65) ** 2 : Math.abs(l.y - 50));
-    const melhor = livres.sort((a, b) => dist(a) - dist(b))[0];
-    if (melhor) ocupados.set(melhor.id, j);
+    if (!j || novos.size >= MAX_ONZE) continue;
+    let num = t.lugar && !novos.has(t.lugar) ? t.lugar : null;
+    if (!num) num = lugarParaPosicao(t.posicao || "MC", new Set(novos.keys()))?.num;
+    if (num) novos.set(num, j);
   }
-  jogadorSel = null;
-  desenharOnze();
-});
-document.getElementById("btn-onze-limpar").addEventListener("click", () => {
-  ocupados = new Map();
-  jogadorSel = null;
-  desenharOnze();
-});
+  escolhaOnze.definir(novos);
+}
+
+// Repete o onze do último jogo in depth.
+btnOnzeUltimo.addEventListener("click", () => encherOnze(ultimoOnze(equipaAtual.team_id)));
+// Usa a tática da equipa (os lugares com bola).
+btnOnzeTatica.addEventListener("click", () =>
+  encherOnze(listarTatica(equipaAtual.team_id).map((t) => ({ id_jogador: t.id_jogador, lugar: t.lugar_com_bola, posicao: lugarNum(t.lugar_com_bola)?.pos })))
+);
+document.getElementById("btn-onze-limpar").addEventListener("click", () => escolhaOnze.limpar());
 
 function lerTitulares() {
-  return [...ocupados].map(([id, j]) => {
-    const l = LUGARES_ONZE.find((x) => x.id === id);
-    return { id_jogador: j.id_jogador, posicao: l.pos, x: l.x, y: l.y };
-  });
+  return [...escolhaOnze.ocupados()].map(([num, j]) => ({ id_jogador: j.id_jogador, posicao: lugarNum(num).pos, lugar: num }));
 }
 
 // ----- Suplentes -----
@@ -731,7 +608,7 @@ function mostrarPasso(p) {
   }
   erroJogo.hidden = true;
   if (modo === "detalhado") btnGuardarJogo.textContent = p === "suplentes" ? "Começar jogo" : "Seguinte";
-  if (p === "onze") desenharOnze();
+  if (p === "onze") escolhaOnze.desenhar();
   if (p === "suplentes") desenharSuplentes();
   form.scrollTop = 0;
   dialogo.scrollTop = 0;
@@ -796,9 +673,9 @@ function abrirFormularioJogo() {
   // A duração da parte do último jogo in depth é a sugestão (camadas jovens jogam partes mais curtas).
   const ultimoDetalhado = listarJogos(equipaAtual.team_id).find((j) => j.modo === "detalhado");
   f.duracao.value = ultimoDetalhado?.duracao_parte || 45;
-  ocupados = new Map();
-  jogadorSel = null;
+  escolhaOnze.definir(new Map());
   btnOnzeUltimo.hidden = ultimoOnze(equipaAtual.team_id).length === 0;
+  btnOnzeTatica.hidden = listarTatica(equipaAtual.team_id).length === 0;
   suplentesDesmarcados = new Set();
 
   escolherModo(null);

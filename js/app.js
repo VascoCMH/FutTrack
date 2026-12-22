@@ -9,7 +9,7 @@ const vistaEquipa = document.getElementById("vista-equipa");
 const vistaJogo = document.getElementById("vista-jogo");
 
 async function navegar() {
-  const m = location.hash.match(/^#\/equipa\/(\d+)(?:\/(plantel|tatica))?$/);
+  const m = location.hash.match(/^#\/equipa\/(\d+)(?:\/(plantel|tatica|quadro))?$/);
   const mJogo = location.hash.match(/^#\/jogo\/(\d+)$/);
   if (!mJogo) sairJogo();
   if (!m) sairEquipa();
