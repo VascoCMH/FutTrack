@@ -3,6 +3,8 @@ import { iniciarBaseDados } from "./db.js";
 import { mostrarEquipas } from "./vista-equipas.js";
 import { mostrarEquipa, sairEquipa } from "./vista-equipa.js";
 import { mostrarJogo, sairJogo } from "./vista-jogo.js";
+import { iniciarDados } from "./vista-dados.js";
+import { eApp } from "./armazenamento.js";
 
 const vistaEquipas = document.getElementById("vista-equipas");
 const vistaEquipa = document.getElementById("vista-equipa");
@@ -30,6 +32,7 @@ async function navegar() {
 (async () => {
   try {
     await iniciarBaseDados();
+    await iniciarDados();
     window.addEventListener("hashchange", navegar);
     await navegar();
   } catch (err) {
@@ -38,7 +41,8 @@ async function navegar() {
   }
 })();
 
-if ("serviceWorker" in navigator) {
+// Nas apps de Windows e Android os ficheiros já estão instalados: não é preciso o service worker.
+if (!eApp && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("sw.js").catch((e) => console.warn("Service worker:", e));
   });
