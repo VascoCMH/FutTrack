@@ -17,9 +17,25 @@ export const TIPOS = {
   suplente: { nome: "Suplente", icone: "" },
 };
 
-// Ícone de um evento: os cartões são desenhados, os outros são texto.
-export function iconeEvento(tipo) {
-  if (tipo === "amarelo" || tipo === "encarnado") return el("span", { class: `cartao-mini ${tipo}`, "aria-hidden": "true" });
+// Imagens dos eventos (icons/eventos). Os outros (substituição, intervalo, fim) são texto.
+const IMAGENS = {
+  golo: "golo",
+  autogolo: "autogolo",
+  remate: "remate",
+  canto: "canto",
+  falta: "falta",
+  amarelo: "amarelo",
+  encarnado: "encarnado",
+  penalti: "penalti",
+};
+
+// Ícone de um evento. No penálti, o resultado escolhe a baliza: verde se marcado, vermelha se falhado ou defendido.
+export function iconeEvento(tipo, resultado = null) {
+  let imagem = IMAGENS[tipo];
+  if (tipo === "penalti" && resultado) imagem = resultado === "golo" ? "penalti-marcado" : "penalti-falhado";
+  if (imagem) {
+    return el("span", { class: `icone-evento ${tipo}`, "aria-hidden": "true" }, el("img", { src: `icons/eventos/${imagem}.png`, alt: "", draggable: "false" }));
+  }
   return el("span", { class: `icone-evento ${tipo}`, "aria-hidden": "true" }, TIPOS[tipo]?.icone || "");
 }
 

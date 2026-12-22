@@ -1,6 +1,6 @@
 // Service worker: guarda os ficheiros da app em cache para funcionar sem internet.
 // Sempre que mudares algum ficheiro da app, aumenta o número da versão.
-const VERSAO = "futtrack-v16";
+const VERSAO = "futtrack-v18";
 
 const FICHEIROS = [
   "./",
@@ -30,6 +30,17 @@ const FICHEIROS = [
   "manifest.webmanifest",
   "icons/icon-192.png",
   "icons/icon-512.png",
+  "icons/logo.png",
+  "icons/eventos/amarelo.png",
+  "icons/eventos/autogolo.png",
+  "icons/eventos/canto.png",
+  "icons/eventos/encarnado.png",
+  "icons/eventos/falta.png",
+  "icons/eventos/golo.png",
+  "icons/eventos/penalti-falhado.png",
+  "icons/eventos/penalti-marcado.png",
+  "icons/eventos/penalti.png",
+  "icons/eventos/remate.png",
 ];
 
 self.addEventListener("install", (e) => {

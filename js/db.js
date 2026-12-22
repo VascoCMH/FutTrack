@@ -656,6 +656,20 @@ export async function apagarJogador(id_jogador) {
   if (atual.nome_foto) await apagarImagem(atual.nome_foto);
 }
 
+// Apaga uma equipa e tudo o que é dela: jogadores, jogos, eventos, tática, quadro e imagens.
+export async function apagarEquipa(team_id) {
+  const imagens = consultar(
+    `SELECT nome_imagem AS nome FROM equipas WHERE team_id = ? AND nome_imagem IS NOT NULL
+     UNION SELECT nome_foto FROM jogadores WHERE team_id = ? AND nome_foto IS NOT NULL`,
+    [team_id, team_id]
+  ).map((l) => l.nome);
+  transacao(() => {
+    db.run("DELETE FROM equipas WHERE team_id = ?", [team_id]); // o resto apaga-se em cascata
+    for (const nome of imagens) db.run("DELETE FROM imagens WHERE nome = ?", [nome]);
+  });
+  await guardar();
+}
+
 // ---------- Tática da equipa ----------
 
 // [{ id_jogador, lugar_com_bola, lugar_sem_bola, funcao }] (no máximo 11)
