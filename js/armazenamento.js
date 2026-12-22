@@ -77,12 +77,15 @@ const browser = {
 
 function windows() {
   const { fs, path, dialog } = tauri;
-  const base = { baseDir: (fs.BaseDirectory || path.BaseDirectory).Document };
+  const DIR = fs.BaseDirectory || path.BaseDirectory;
+  // Em Documentos; se o sistema não tiver essa pasta, na pasta de dados da app.
+  let base = { baseDir: DIR.Document };
+  let pastaBase = () => path.documentDir();
   const ficheiro = `${PASTA}/${FICHEIRO}`;
   const hoje = () => new Date().toISOString().slice(0, 10);
   let copiaFeita = false;
 
-  // Uma cópia por dia, antes da primeira gravação do dia; ficam só as últimas.
+  // Uma cópia por dia, ao abrir a app; ficam só as últimas.
   async function copiaDiaria(bytes) {
     copiaFeita = true;
     const pasta = `${PASTA}/Cópias`;
@@ -98,6 +101,12 @@ function windows() {
 
   return {
     async ler() {
+      try {
+        await path.documentDir();
+      } catch {
+        base = { baseDir: DIR.AppData };
+        pastaBase = () => path.appDataDir();
+      }
       await fs.mkdir(PASTA, { ...base, recursive: true });
       if (!(await fs.exists(ficheiro, base))) return null;
       const bytes = await fs.readFile(ficheiro, base);
@@ -110,7 +119,7 @@ function windows() {
       await fs.writeFile(tmp, bytes, base);
       await fs.rename(tmp, ficheiro, { oldPathBaseDir: base.baseDir, newPathBaseDir: base.baseDir });
     },
-    local: async () => await path.join(await path.documentDir(), PASTA, FICHEIRO),
+    local: async () => await path.join(await pastaBase(), PASTA, FICHEIRO),
     async exportar(bytes, nome) {
       const destino = await dialog.save({ defaultPath: nome, filters: [{ name: "Base de dados FutTrack", extensions: ["sqlite"] }] });
       if (!destino) return false;

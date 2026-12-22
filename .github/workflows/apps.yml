@@ -68,7 +68,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-          cache: gradle
       - run: npm ci
       - name: Versão da release
         if: github.event_name == 'release'

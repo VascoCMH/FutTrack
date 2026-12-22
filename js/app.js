@@ -37,7 +37,7 @@ async function navegar() {
     await navegar();
   } catch (err) {
     console.error(err);
-    document.getElementById("estado").textContent = "Erro ao abrir a base de dados.";
+    document.getElementById("estado").textContent = `Erro ao abrir a base de dados (${err?.message || err}).`;
   }
 })();
 

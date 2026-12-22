@@ -4,6 +4,8 @@
   "version": "../package.json",
   "identifier": "pt.estatisticas.futebol",
   "build": {
+    "beforeBuildCommand": "npm run web",
+    "beforeDevCommand": "npm run web",
     "frontendDist": "../dist"
   },
   "app": {

@@ -5,8 +5,8 @@
   "description": "Estatísticas de futebol offline, para equipas de formação e amadoras",
   "scripts": {
     "web": "node scripts/copiar-web.mjs",
-    "app:windows": "npm run web && tauri build",
-    "app:windows:dev": "npm run web && tauri dev",
+    "app:windows": "tauri build",
+    "app:windows:dev": "tauri dev",
     "app:android": "npm run web && cap sync android"
   },
   "devDependencies": {
