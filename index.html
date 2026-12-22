@@ -55,6 +55,9 @@
         <button id="btn-editar-equipa" class="editar-equipa" type="button" aria-label="Editar equipa" title="Editar equipa">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg>
         </button>
+        <button id="btn-apagar-equipa" class="editar-equipa apagar-equipa" type="button" aria-label="Apagar equipa" title="Apagar equipa">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg>
+        </button>
       </div>
       <nav class="separadores" aria-label="Secções da equipa">
         <a id="sep-jogos" class="separador">Jogos</a>
@@ -97,32 +100,53 @@
       </aside>
     </main>
 
-    <main id="secao-plano" class="conteudo-equipa conteudo-plano" hidden>
-      <section class="painel">
-        <div class="painel-titulo">
-          <h2>Tática</h2>
-          <span id="contagem-plano" class="contagem"></span>
-          <button id="btn-plano-limpar" type="button" class="btn secundario pequeno">Limpar tática</button>
-        </div>
+    <main id="secao-plano" class="conteudo-plano" hidden>
+      <div class="barra-plano">
+        <h2>Tática <span id="contagem-plano" class="contagem"></span></h2>
         <nav class="abas-plano" role="tablist" aria-label="Fases da tática">
           <button type="button" role="tab" class="aba-plano" data-fase="com">Com bola</button>
           <button type="button" role="tab" class="aba-plano" data-fase="sem">Sem bola</button>
-          <button type="button" role="tab" class="aba-plano" data-fase="funcoes">Funções</button>
         </nav>
-        <div id="plano-grelha" class="onze-grelha plano-grelha">
-          <div id="plano-campo" class="campo-escolha"></div>
-          <div class="coluna-escolha">
-            <p id="plano-dica" class="nota dica-onze"></p>
-            <ul id="plano-lista" class="lista-escolha"></ul>
+        <p id="plano-dica" class="dica-plano" role="status"></p>
+        <button id="btn-plano-limpar" type="button" class="btn secundario pequeno">Limpar tática</button>
+      </div>
+      <div id="corpo-plano" class="corpo-plano">
+        <div class="campos-plano">
+          <section class="fase-plano" data-fase="com" aria-label="Com bola">
+            <h3>Com bola</h3>
+            <div id="campo-com" class="campo-plano"></div>
+          </section>
+          <section class="fase-plano" data-fase="sem" aria-label="Sem bola">
+            <h3>Sem bola</h3>
+            <div id="campo-sem" class="campo-plano"></div>
+          </section>
+        </div>
+        <aside id="plantel-plano" class="plantel-plano" aria-label="Plantel">
+          <h3>Plantel</h3>
+          <ul id="plano-lista" class="lista-plano"></ul>
+        </aside>
+      </div>
+    </main>
+
+    <dialog id="dialogo-funcao" class="dialogo">
+      <form method="dialog" class="form-funcao">
+        <div class="cab-dialogo-funcao">
+          <span id="camisola-funcao"></span>
+          <div>
+            <h2 id="nome-funcao"></h2>
+            <p id="lugares-funcao" class="lugares-funcao"></p>
           </div>
         </div>
-        <div id="plano-funcoes" class="plano-funcoes" hidden>
-          <p class="nota">A função de cada jogador na tática: o que tem de fazer, com e sem bola (até 300 caracteres).</p>
-          <p id="sem-funcoes" class="estado pequeno" hidden>Ainda não há jogadores na tática. Põe-nos em <strong>Com bola</strong> ou <strong>Sem bola</strong>.</p>
-          <ol id="lista-funcoes" class="lista-funcoes"></ol>
+        <label class="campo">
+          <span>Função <span id="resto-funcao" class="resto-funcao"></span></span>
+          <textarea id="texto-funcao" class="texto-funcao" maxlength="300" rows="5" placeholder="Ex.: Pressiona o central adversário, fecha por dentro sem bola, ataca a profundidade."></textarea>
+        </label>
+        <div class="acoes">
+          <button id="btn-tirar-tatica" type="button" class="btn perigo">Tirar da tática</button>
+          <button type="submit" class="btn primario">Fechar</button>
         </div>
-      </section>
-    </main>
+      </form>
+    </dialog>
 
     <main id="secao-tatica" class="conteudo-tatica" hidden>
       <div class="barra-tatica">

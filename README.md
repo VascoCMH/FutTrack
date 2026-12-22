@@ -148,7 +148,7 @@ Tabela `tatica` (a tática de cada equipa, no máximo 11 jogadores; separador T�
 | `lugar_sem_bola` | lugar (1 a 24) quando o adversário tem a bola |
 | `funcao` | o que o jogador tem de fazer, texto livre até 300 caracteres |
 
-Dois jogadores não podem ter o mesmo lugar com bola, nem o mesmo lugar sem bola. Um trigger (`tatica_maximo_11`) não deixa a tática passar de 11 jogadores.
+Cada jogador da tática tem lugar com bola e sem bola. Dois jogadores não podem ter o mesmo lugar com bola, nem o mesmo lugar sem bola. Apagar uma equipa (botão do caixote no cabeçalho) apaga também os jogadores, jogos, tática, quadro e imagens dela. Um trigger (`tatica_maximo_11`) não deixa a tática passar de 11 jogadores.
 
 Os guarda-redes Naturais (nível 4 em GR) usam sempre o equipamento de guarda-redes, em todos os ecrãs.
 
@@ -169,9 +169,9 @@ As imagens (logotipos e fotos) ficam na tabela `imagens`, dentro do ficheiro SQL
 - `js/estatisticas.js`: estatísticas de cada jogador (jogos, minutos, golos, assistências, faltas, cartões…)
 - `js/formacoes.js`: formações do Tactics board
 - `js/lugares.js`: os 24 lugares da grelha (números de 1 a 24)
-- `js/escolha-onze.js`: grelha para pôr jogadores nos lugares (escolha do onze e separador Tática)
+- `js/escolha-onze.js`: grelha para pôr jogadores nos lugares (escolha do onze de um jogo)
 - `js/campo-onze.js`: onze inicial no ecrã do jogo, com símbolos de golos, assistências, substituições e cartões
-- `js/vista-plano.js`: separador Tática (com bola, sem bola e funções)
+- `js/vista-plano.js`: separador Tática: os campos com bola e sem bola lado a lado e o plantel à direita; arrasta-se um jogador para um lugar (em cima de outro, substitui-o nos dois campos; para o plantel, sai da tática) e carregar num jogador abre a função dele
 - `js/vista-plantel.js`: plantel (ordenável por coluna, com destaques ao lado no computador), ficha do jogador e criação de jogadores
 - `js/vista-tatica.js`: Tactics board (ímanes que se arrastam; modos padrão, a atacar e a defender)
 - `js/posicoes.js`: posições do campo e níveis

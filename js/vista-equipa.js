@@ -3,6 +3,7 @@ import {
   obterEquipa,
   obterImagem,
   listarJogos,
+  apagarEquipa,
   resumoJogos,
   criarJogo,
   criarJogoDetalhado,
@@ -233,7 +234,7 @@ export async function mostrarEquipa(team_id, separador = "jogos") {
   }
 
   // No Tactics board a página não faz scroll: o quadro ocupa o espaço que sobra.
-  document.body.classList.toggle("sem-scroll", separador === "quadro");
+  document.body.classList.toggle("sem-scroll", separador === "quadro" || separador === "tatica");
 
   if (separador === "plantel") await mostrarPlantel(equipa);
   else if (separador === "tatica") await mostrarPlano(equipa);
@@ -281,6 +282,20 @@ function desenharJogos() {
 document.getElementById("btn-editar-equipa").addEventListener("click", () => {
   const equipa = equipaAtual;
   editarEquipa(equipa, () => mostrarEquipa(equipa.team_id, separadorAtual));
+});
+
+document.getElementById("btn-apagar-equipa").addEventListener("click", async () => {
+  const equipa = equipaAtual;
+  if (!equipa) return;
+  const jogos = listarJogos(equipa.team_id).length;
+  const jogadores = listarJogadores(equipa.team_id).length;
+  const aviso =
+    `Apagar a equipa "${equipa.nome_equipa}"?\n\n` +
+    `Também são apagados os ${jogadores} jogadores, os ${jogos} jogos, a tática e o quadro tático desta equipa. ` +
+    "Isto não se pode desfazer (a não ser que tenhas uma cópia guardada).";
+  if (!confirm(aviso)) return;
+  await apagarEquipa(equipa.team_id);
+  location.hash = "#/";
 });
 
 export function sairEquipa() {
