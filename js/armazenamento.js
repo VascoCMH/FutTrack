@@ -143,9 +143,13 @@ function deBase64(texto) {
   return bytes;
 }
 
+// Chama um plugin nativo diretamente pela ponte do Capacitor (sem a biblioteca @capacitor/core):
+// plugin("Filesystem").readFile({...}) é o mesmo que Capacitor.nativePromise("Filesystem", "readFile", {...}).
+const plugin = (nome) => new Proxy({}, { get: (_, metodo) => (opcoes = {}) => capacitor.nativePromise(nome, metodo, opcoes) });
+
 function android() {
-  const Filesystem = capacitor.registerPlugin("Filesystem");
-  const Share = capacitor.registerPlugin("Share");
+  const Filesystem = plugin("Filesystem");
+  const Share = plugin("Share");
   const dir = { directory: "DATA" };
   return {
     async ler() {
@@ -180,16 +184,18 @@ function android() {
   };
 }
 
-const destino = tauri ? windows() : capacitor ? android() : browser;
+// Escolhido só quando é preciso: assim, um erro aqui aparece no ecrã em vez de impedir a app de arrancar.
+let _destino = null;
+const destino = () => (_destino ||= tauri ? windows() : capacitor ? android() : browser);
 
 // As gravações vão para uma fila: nunca há duas ao mesmo tempo, e se houver várias seguidas
 // grava-se só a mais recente.
 let pendente = null;
 let emCurso = null;
 
-export const lerBaseDados = () => destino.ler();
-export const ondeEstaoOsDados = () => destino.local();
-export const exportarFicheiro = (bytes, nome) => destino.exportar(bytes, nome);
+export const lerBaseDados = () => destino().ler();
+export const ondeEstaoOsDados = () => destino().local();
+export const exportarFicheiro = (bytes, nome) => destino().exportar(bytes, nome);
 
 export function escreverBaseDados(bytes) {
   pendente = bytes;
@@ -199,7 +205,7 @@ export function escreverBaseDados(bytes) {
         while (pendente) {
           const b = pendente;
           pendente = null;
-          await destino.escrever(b);
+          await destino().escrever(b);
         }
       } finally {
         emCurso = null;
