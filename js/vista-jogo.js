@@ -245,7 +245,7 @@ function simbolosAtaque(id, h) {
   if (!x) return [];
   const sim = [];
   if (x.golos) {
-    sim.push(el("span", { class: "sim golo", title: `${x.golos} ${x.golos === 1 ? "golo" : "golos"}` }, "⚽", x.golos > 1 ? el("b", {}, `${x.golos}`) : null));
+    sim.push(el("span", { class: "sim golo", title: `${x.golos} ${x.golos === 1 ? "golo" : "golos"}` }, el("img", { src: "icons/eventos/golo.png", alt: "" }), x.golos > 1 ? el("b", {}, `${x.golos}`) : null));
   }
   if (x.assistencias) {
     const n = x.assistencias;
@@ -462,7 +462,7 @@ function desenharCronologia() {
         "li",
         { class: `evento ${divisor ? "divisor" : ev.equipa || ""} tipo-${ev.tipo}${ev.tipo === "penalti" && ev.resultado === "golo" ? " tipo-golo" : ""}` },
         el("span", { class: "minuto-evento-txt" }, textoMinuto(ev) || "–"),
-        iconeEvento(ev.tipo),
+        iconeEvento(ev.tipo, ev.resultado),
         el("span", { class: "texto-evento" }, ...textoEvento(ev)),
         apagar
       );

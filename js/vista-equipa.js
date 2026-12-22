@@ -426,7 +426,7 @@ function desenharDetalhe() {
       el(
         "div",
         { class: "linha-golo" },
-        el("span", { class: "icone-linha", title: `Golo ${i + 1}` }, "⚽"),
+        el("span", { class: "icone-linha", title: `Golo ${i + 1}` }, el("img", { src: "icons/eventos/golo.png", alt: "" })),
         seletorJogador(info.marcador, [["", "Marcador desconhecido"], ["autogolo", "Autogolo do adversário"]], `Marcador do golo ${i + 1}`),
         seletorJogador(info.assistencia, [["", "Sem assistência"]], `Assistência do golo ${i + 1}`),
         el(
