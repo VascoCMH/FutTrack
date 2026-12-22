@@ -90,6 +90,12 @@ jobs:
             ./gradlew assembleDebug --no-daemon
             cp app/build/outputs/apk/debug/app-debug.apk ../FutTrack.apk
           fi
+      - name: Verificar o APK
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/aapt2" dump badging FutTrack.apk | grep -E "^package|sdkVersion|targetSdk|native-code|application-label:"
+          "$BT/apksigner" verify --verbose FutTrack.apk | head -6
+          ls -la FutTrack.apk
       - uses: actions/upload-artifact@v7
         with:
           name: FutTrack-Android
