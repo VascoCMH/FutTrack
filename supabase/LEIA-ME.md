@@ -12,7 +12,7 @@ Sem conta, a app continua a funcionar como antes (tudo só no aparelho).
    - Plano **Free**.
 2. Quando o projeto estiver pronto, abre **SQL Editor** → **New query**, cola o ficheiro
    [`esquema.sql`](esquema.sql) inteiro e carrega em **Run**. Deve aparecer "Success. No rows returned".
-   Pode voltar a correr-se depois de atualizações (não apaga dados).
+   Pode voltar a correr-se depois de atualizações (não apaga dados). **Sempre que este ficheiro mudar, volta a corrê-lo.**
 3. Em **Authentication** → **Sign In / Providers** → **Email**: deixa ativo e com
    **Confirm email** ligado (quem cria conta recebe um email para confirmar).
 4. Em **Authentication** → **URL Configuration**, em **Site URL**, põe o endereço onde usas a app
@@ -48,6 +48,13 @@ Antes de outros treinadores usarem a app, convém ligar um serviço de email pr�
 - Funções: `criar_convite(equipa, papel)` (só o dono; código de 6 letras, válido 7 dias, usa-se uma vez),
   `aceitar_convite(codigo)` e `apagar_conta()`.
 - Balde privado `imagens` no Storage para logotipos e fotos, em `<id da equipa>/<ficheiro>`.
+
+## Testes da sincronização
+
+Além das regras, a sincronização foi testada com dois "aparelhos" (dois browsers) contra um servidor igual ao do
+Supabase (PostgreSQL + PostgREST, com a imitação de `testes/imitar-supabase.sql` e um login falso): juntar equipas
+à conta, receber noutro aparelho, alterações nos dois sentidos, sem rede, conflitos (fica a última a ser enviada),
+apagar jogos e equipas, e mudar de conta no mesmo aparelho.
 
 ## Testes das regras
 

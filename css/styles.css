@@ -2213,6 +2213,12 @@ body.a-arrastar, body.a-arrastar * { cursor: grabbing !important; user-select: n
   border-radius: 10px;
 }
 .erro-conta { margin: 0 0 12px; }
+.estado-sync { font-size: 12px; color: var(--texto-suave); }
+.estado-sync.feito::before { content: "● "; color: var(--destaque); }
+.estado-sync.a-sincronizar::before { content: "● "; color: #ffd34d; }
+.estado-sync.sem-rede::before, .estado-sync.erro::before { content: "● "; color: var(--perigo); }
+.juntar-conta { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 12px; border-radius: 10px; background: rgba(52, 196, 106, 0.1); border: 1px solid rgba(52, 196, 106, 0.35); }
+.juntar-conta p { margin: 0; font-size: 13px; flex: 1 1 240px; }
 .ok-conta { margin: 0 0 12px; font-size: 13px; color: var(--destaque); }
 .ligacoes-conta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: -4px 0 16px; }
 .ligacao { padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--destaque); text-decoration: underline; cursor: pointer; }
