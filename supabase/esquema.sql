@@ -309,6 +309,8 @@ begin
 end $$;
 
 -- Ninguém sem conta mexe em nada.
+-- (Não depende da opção "Grant API access to new tables automatically" do Supabase: as permissões dão-se aqui.)
+grant usage on schema public to authenticated;
 revoke all on all tables in schema public from anon;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 
