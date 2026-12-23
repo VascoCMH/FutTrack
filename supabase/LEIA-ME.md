@@ -55,6 +55,9 @@ Além das regras, a sincronização foi testada com dois "aparelhos" (dois brows
 Supabase (PostgreSQL + PostgREST, com a imitação de `testes/imitar-supabase.sql` e um login falso): juntar equipas
 à conta, receber noutro aparelho, alterações nos dois sentidos, sem rede, conflitos (fica a última a ser enviada),
 apagar jogos e equipas, e mudar de conta no mesmo aparelho.
+As imagens (logotipos e fotos) foram testadas com uma imitação do Storage com as mesmas regras: enviar,
+receber noutro aparelho, trocar e tirar fotos, apagar a equipa (a pasta sai do Storage), outra conta sem acesso,
+sem rede, e apagar a conta (saem as imagens das equipas de que se é dono).
 
 ## Testes das regras
 

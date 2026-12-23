@@ -130,7 +130,26 @@ export async function mudarNome(nome) {
   await sb().auth.updateUser({ data: { nome } });
 }
 
+// Apaga do Storage todas as imagens de uma equipa (pasta <uid da equipa>/).
+export async function apagarPasta(teamUid) {
+  const balde = sb().storage.from("imagens");
+  for (;;) {
+    const { data, error } = await balde.list(teamUid, { limit: 1000 });
+    if (error) throw error;
+    if (!data?.length) return;
+    const { error: e2 } = await balde.remove(data.map((f) => `${teamUid}/${f.name}`));
+    if (e2) throw e2;
+    if (data.length < 1000) return;
+  }
+}
+
 export async function apagarConta() {
+  // Primeiro as imagens das equipas de que se é dono (a base de dados não pode apagar ficheiros do Storage).
+  const s = await sessaoAtual();
+  if (s) {
+    const { data } = await sb().from("membros").select("team_id").eq("user_id", s.user.id).eq("papel", "dono");
+    for (const { team_id } of data || []) await apagarPasta(team_id).catch((e) => console.warn("Imagens:", e));
+  }
   verificar(await sb().rpc("apagar_conta"));
   await sb().auth.signOut({ scope: "local" });
 }

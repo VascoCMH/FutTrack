@@ -7,7 +7,7 @@
 //   Uma linha alterada aqui e ainda não enviada não é substituída pela do servidor.
 // - Os ids locais (inteiros) não saem do aparelho: no servidor usa-se o uid (UUID) de cada linha.
 import { paraSync as bd } from "./db.js";
-import { sb, sessaoAtual, mensagemErro } from "./nuvem.js";
+import { sb, sessaoAtual, mensagemErro, apagarPasta } from "./nuvem.js";
 
 const LOTE = 500;
 const MARGEM_MS = 2 * 60 * 1000; // pede-se sempre um pouco antes do cursor (relógios e transações lentas)
@@ -42,7 +42,8 @@ function contarPendentes() {
   try {
     return (
       um(`SELECT COUNT(*) AS n FROM sync_fila f WHERE ${equipaDaFila("f")} IN (SELECT team_id FROM equipas WHERE nuvem = 1)`).n +
-      um("SELECT COUNT(*) AS n FROM sync_apagados").n
+      um("SELECT COUNT(*) AS n FROM sync_apagados").n +
+      um(`SELECT COUNT(*) AS n FROM (${IMAGENS_POR_ENVIAR})`).n
     );
   } catch {
     return 0;
@@ -74,6 +75,8 @@ export function contaEntrou(userId) {
       bd.executar("DELETE FROM sync_fila");
       bd.executar("DELETE FROM sync_apagados");
       bd.executar("DELETE FROM sync_cursor");
+      bd.executar("DELETE FROM sync_imagens_apagar");
+      limparImagens();
     });
   }
   definirMeta("conta", userId);
@@ -94,6 +97,8 @@ export function contaApagada() {
     bd.executar("DELETE FROM sync_fila");
     bd.executar("DELETE FROM sync_apagados");
     bd.executar("DELETE FROM sync_cursor");
+    bd.executar("DELETE FROM sync_imagens");
+    bd.executar("DELETE FROM sync_imagens_apagar");
     bd.executar("DELETE FROM sync_meta WHERE chave IN ('conta', 'ultima_conta')");
   });
   bd.guardar();
@@ -243,6 +248,9 @@ async function enviar() {
       });
       await bd.guardar();
     }
+    // As imagens vão logo a seguir às equipas (só se podem enviar para uma equipa que já existe no
+    // servidor) e antes dos jogadores, para estarem lá quando outro aparelho receber quem as usa.
+    if (tabela === "equipas") await enviarImagens();
   }
   // Apagados: marcados no servidor (as linhas que nunca lá estiveram são ignoradas).
   for (const tabela of ["eventos", "games", "jogadores", "equipas"]) {
@@ -252,8 +260,9 @@ async function enviar() {
       if (tabela === "equipas") {
         // Só o dono apaga a equipa no servidor; para os outros, apagar no aparelho é só deixar de a ter cá.
         for (const uid of parte) {
-          const { error } = await sb().from("equipas").update({ apagado: true }).eq("id", uid);
+          const { data, error } = await sb().from("equipas").update({ apagado: true }).eq("id", uid).select("id");
           if (error && !/dono/i.test(error.message)) throw error;
+          if (!error && data?.length) await apagarPasta(uid); // era o dono: as imagens da equipa vão também
         }
       } else {
         const { error } = await sb().from(NO_SERVIDOR[tabela]).update({ apagado: true }).in("id", parte);
@@ -373,8 +382,81 @@ async function receber() {
       bd.executar("INSERT INTO sync_cursor (team_uid, cursor) VALUES (?, ?) ON CONFLICT (team_uid) DO UPDATE SET cursor = excluded.cursor", [e.id, maior]);
     });
   }
+  mudou = (await receberImagens()) || mudou;
   await bd.guardar();
   return mudou;
+}
+
+// ---------- Imagens (Storage, balde "imagens", em <uid da equipa>/<nome>) ----------
+
+// Imagens usadas pelas equipas da nuvem: equipa, nome e papel.
+const REFERENCIAS = `
+  SELECT e.uid AS team_uid, e.nome_imagem AS nome, e.papel, e.na_nuvem FROM equipas e WHERE e.nuvem = 1 AND e.nome_imagem IS NOT NULL
+  UNION
+  SELECT e.uid, j.nome_foto, e.papel, e.na_nuvem FROM jogadores j JOIN equipas e ON e.team_id = j.team_id WHERE e.nuvem = 1 AND j.nome_foto IS NOT NULL`;
+const IMAGENS_POR_ENVIAR = `
+  SELECT r.team_uid, r.nome FROM (${REFERENCIAS}) r
+   WHERE COALESCE(r.papel, 'dono') <> 'leitor' AND r.na_nuvem = 1
+     AND r.nome IN (SELECT nome FROM imagens) AND r.nome NOT IN (SELECT nome FROM sync_imagens)`;
+const tentarDepois = new Map(); // imagens que não se conseguiram descarregar: nome -> quando voltar a tentar
+const semRede = (e) => !navigator.onLine || /fetch|network/i.test(e?.message || "");
+
+async function enviarImagens() {
+  const balde = sb().storage.from("imagens");
+  for (const r of bd.consultar(IMAGENS_POR_ENVIAR)) {
+    const img = um("SELECT tipo, dados FROM imagens WHERE nome = ?", [r.nome]);
+    if (!img) continue;
+    const { error } = await balde.upload(`${r.team_uid}/${r.nome}`, img.dados, { contentType: img.tipo, upsert: true });
+    if (error) throw error;
+    bd.aplicar(() => bd.executar("INSERT OR REPLACE INTO sync_imagens (nome, team_uid) VALUES (?, ?)", [r.nome, r.team_uid]));
+    await bd.guardar();
+  }
+  // Imagens trocadas ou apagadas. (Se a equipa já não está cá, foi apagada ou deixada: isso trata-se à parte.)
+  const apagar = bd.consultar("SELECT caminho, team_uid FROM sync_imagens_apagar");
+  if (!apagar.length) return;
+  const caminhos = apagar.filter((a) => um("SELECT 1 AS x FROM equipas WHERE uid = ? AND nuvem = 1", [a.team_uid])).map((a) => a.caminho);
+  for (let i = 0; i < caminhos.length; i += LOTE) {
+    const { error } = await balde.remove(caminhos.slice(i, i + LOTE));
+    if (error) throw error;
+  }
+  bd.transacao(() => {
+    for (const a of apagar) bd.executar("DELETE FROM sync_imagens_apagar WHERE caminho = ?", [a.caminho]);
+  });
+  await bd.guardar();
+}
+
+// Descarrega as imagens que as equipas da nuvem usam e que ainda não estão no aparelho.
+async function receberImagens() {
+  let mudou = false;
+  const balde = sb().storage.from("imagens");
+  const faltam = bd.consultar(`SELECT DISTINCT team_uid, nome FROM (${REFERENCIAS}) WHERE nome NOT IN (SELECT nome FROM imagens)`);
+  for (const r of faltam) {
+    if ((tentarDepois.get(r.nome) || 0) > Date.now()) continue;
+    const { data, error } = await balde.download(`${r.team_uid}/${r.nome}`);
+    if (error) {
+      if (semRede(error)) throw error;
+      // Ainda não chegou (o outro aparelho não a enviou) ou já não existe: tenta-se mais tarde.
+      tentarDepois.set(r.nome, Date.now() + 60 * 1000);
+      continue;
+    }
+    const bytes = new Uint8Array(await data.arrayBuffer());
+    bd.aplicar(() => {
+      bd.executar("INSERT OR REPLACE INTO imagens (nome, tipo, dados) VALUES (?, ?, ?)", [r.nome, data.type || "image/png", bytes]);
+      bd.executar("INSERT OR REPLACE INTO sync_imagens (nome, team_uid) VALUES (?, ?)", [r.nome, r.team_uid]);
+    });
+    tentarDepois.delete(r.nome);
+    mudou = true;
+  }
+  bd.aplicar(limparImagens);
+  return mudou;
+}
+
+// Imagens que vieram da nuvem (ou para lá foram) e que já ninguém usa neste aparelho (trocadas
+// noutro aparelho, ou de equipas que saíram): apagam-se só daqui. Chamar dentro de bd.aplicar.
+function limparImagens() {
+  bd.executar(`DELETE FROM imagens WHERE nome IN (SELECT nome FROM sync_imagens) AND nome NOT IN (
+    SELECT nome_imagem FROM equipas WHERE nome_imagem IS NOT NULL UNION SELECT nome_foto FROM jogadores WHERE nome_foto IS NOT NULL)`);
+  bd.executar("DELETE FROM sync_imagens WHERE nome NOT IN (SELECT nome FROM imagens)");
 }
 
 function aplicarJogador(team, j) {

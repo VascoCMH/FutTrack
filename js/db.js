@@ -276,7 +276,22 @@ const MIGRACOES = [
     acrescentar("equipas", "papel", "TEXT"); // dono, treinador ou leitor (equipas da nuvem)
     db.run(SYNC_SCHEMA);
   },
+  // 8: imagens na nuvem (Storage). sync_imagens: as que já estão no servidor e de que equipa são;
+  // sync_imagens_apagar: ficheiros a apagar do servidor (preenchida por um trigger ao apagar uma imagem).
+  () => {
+    db.run(SYNC_IMAGENS_SCHEMA);
+  },
 ];
+
+const SYNC_IMAGENS_SCHEMA = `
+CREATE TABLE IF NOT EXISTS sync_imagens (nome TEXT PRIMARY KEY, team_uid TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sync_imagens_apagar (caminho TEXT PRIMARY KEY, team_uid TEXT NOT NULL);
+CREATE TRIGGER IF NOT EXISTS sync_imagens_del AFTER DELETE ON imagens BEGIN
+  INSERT OR IGNORE INTO sync_imagens_apagar (caminho, team_uid)
+    SELECT team_uid || '/' || nome, team_uid FROM sync_imagens
+     WHERE nome = old.nome AND (SELECT aplicar FROM sync_controlo) = 0;
+  DELETE FROM sync_imagens WHERE nome = old.nome;
+END;`;
 
 // UUID v4 aleatório, em SQL.
 const UUID_SQL = `(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' ||
@@ -898,6 +913,8 @@ export async function importarCopia(bytes) {
 // Depois de abrir uma cópia: volta a receber tudo do servidor e põe na fila tudo o que é das equipas da nuvem.
 function reporSincronizacao() {
   db.run("DELETE FROM sync_cursor");
+  db.run("DELETE FROM sync_imagens"); // volta a enviar as imagens (o servidor substitui as que já lá estão)
+  db.run("DELETE FROM sync_imagens_apagar");
   for (const [t, pk] of Object.entries(SYNC_TABELAS)) {
     const equipa = t === "equipas" ? "team_id" : t === "eventos" ? "(SELECT team_id FROM games g WHERE g.game_id = x.id_jogo)" : "team_id";
     db.run(`INSERT OR IGNORE INTO sync_fila (tabela, id_local)
