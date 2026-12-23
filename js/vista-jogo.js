@@ -14,6 +14,9 @@ import { el, corTexto, formatarData, camisolaJogador } from "./util.js";
 import { nomeMostrado } from "./vista-plantel.js";
 import { TIPOS, iconeEvento, textoMinuto, lerMinuto, equipaDoGolo, RESULTADOS_PENALTI, RESULTADOS_REMATE, eRemate, eRemateBaliza } from "./eventos.js";
 import { campoOnze, lugaresTitulares } from "./campo-onze.js";
+import { nomeTatica } from "./taticas.js";
+import { lugar as lugarNum } from "./lugares.js";
+import { listarTaticasPerfil } from "./db.js";
 
 let jogo = null;
 let equipa = null;
@@ -265,6 +268,18 @@ function linhaBanco(j, h) {
   );
 }
 
+// Fase mostrada no campo do onze: com bola ou sem bola.
+let faseOnze = "com";
+for (const b of document.querySelectorAll("[data-fase-jogo]"))
+  b.addEventListener("click", () => {
+    faseOnze = b.dataset.faseJogo;
+    for (const o of document.querySelectorAll("[data-fase-jogo]")) {
+      o.classList.toggle("ativa", o === b);
+      o.setAttribute("aria-selected", String(o === b));
+    }
+    desenharOnze();
+  });
+
 // O campo mostra sempre o onze inicial; as substituições e expulsões aparecem como símbolos.
 function desenharOnze() {
   const painel = $("painel-onze");
@@ -275,8 +290,20 @@ function desenharOnze() {
   if (semOnze) return;
   const h = historias();
   const titulares = eventos.filter((ev) => ev.tipo === "titular" && ev.equipa === "nossa").sort((a, b) => a.id_evento - b.id_evento);
-  const lugares = lugaresTitulares(titulares, jogadores);
+  const naFase =
+    faseOnze === "sem"
+      ? titulares.map((t) => {
+          const n = t.lugar_sem_bola ?? t.lugar;
+          return { ...t, lugar: n, posicao: (n != null && lugarNum(n)?.pos) || t.posicao };
+        })
+      : titulares;
+  const lugares = lugaresTitulares(naFase, jogadores);
   $("titulo-onze").textContent = `Onze inicial (${lugares.length})`;
+  const comLugar = titulares.filter((t) => t.lugar != null);
+  $("nome-tatica-jogo").textContent = comLugar.length
+    ? `Tática: ${nomeTatica(comLugar.map((t) => ({ com: t.lugar, sem: t.lugar_sem_bola ?? t.lugar })), listarTaticasPerfil())}`
+    : "";
+  document.querySelector(".abas-onze-jogo").hidden = !comLugar.length;
   emCampoEl.replaceChildren(
     campoOnze(lugares, {
       equipa,

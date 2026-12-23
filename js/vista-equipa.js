@@ -10,6 +10,7 @@ import {
   listarJogadores,
   ultimoOnze,
   listarTatica,
+  listarTaticasPerfil,
   listarCompeticoes,
   listarAdversarios,
 } from "./db.js";
@@ -20,6 +21,8 @@ import { mostrarPlano } from "./vista-plano.js";
 import { editarEquipa } from "./vista-equipas.js";
 import { nomeMostrado } from "./vista-plantel.js";
 import { criarEscolhaOnze } from "./escolha-onze.js";
+import { nivelNaPosicao } from "./campo-onze.js";
+import { nomeTatica, aplicarModelo } from "./taticas.js";
 import { lugar as lugarNum, lugarParaPosicao } from "./lugares.js";
 import { lerMinuto } from "./eventos.js";
 
@@ -526,6 +529,80 @@ const escolhaOnze = criarEscolhaOnze({
   equipa: () => equipaAtual,
   max: MAX_ONZE,
   textos: { vazio: "O plantel está vazio. Podes começar o jogo na mesma; os eventos ficam sem jogador." },
+  aoMudar: () => acertarSemBola(),
+});
+
+// Sem bola: os mesmos jogadores do onze, noutros lugares (ou nos mesmos).
+const escolhaSem = criarEscolhaOnze({
+  campo: document.getElementById("campo-escolha-sem"),
+  lista: document.getElementById("lista-escolha-sem"),
+  dica: document.getElementById("dica-onze-sem"),
+  plantel: () => [...escolhaOnze.ocupados().entries()].sort((a, b) => a[0] - b[0]).map(([, j]) => j),
+  equipa: () => equipaAtual,
+  max: MAX_ONZE,
+  podeTirar: false,
+  textos: {
+    nenhum: "Sem bola: escolhe um jogador do onze e depois o lugar onde fica quando não temos a bola.",
+    vazio: "Põe primeiro jogadores no onze (separador Com bola).",
+  },
+  aoMudar: () => desenharNomeOnze(),
+});
+
+// Da tática de onde veio o onze: lugar com bola -> lugar sem bola, e lugar com bola -> função.
+let transicoes = new Map();
+let funcaoDoLugar = new Map();
+
+// Mantém o "sem bola" com os mesmos jogadores do onze: quem saiu, sai; quem entrou fica no lugar
+// sem bola que a tática dá ao lugar dele (ou no mesmo lugar, se estiver livre).
+function acertarSemBola() {
+  const com = escolhaOnze.ocupados();
+  const ids = new Set([...com.values()].map((j) => j.id_jogador));
+  const sem = new Map([...escolhaSem.ocupados()].filter(([, j]) => ids.has(j.id_jogador)));
+  const jaTem = new Set([...sem.values()].map((j) => j.id_jogador));
+  for (const [n, j] of [...com].sort((a, b) => a[0] - b[0])) {
+    if (jaTem.has(j.id_jogador)) continue;
+    let alvo = transicoes.get(n) ?? n;
+    if (sem.has(alvo)) alvo = sem.has(n) ? lugarParaPosicao(lugarNum(n).pos, new Set(sem.keys()))?.num : n;
+    if (alvo) sem.set(alvo, j);
+  }
+  escolhaSem.definir(sem);
+  desenharNomeOnze();
+}
+
+function desenharNomeOnze() {
+  const t = lerTitulares().map((x) => ({ com: x.lugar, sem: x.lugar_sem_bola }));
+  document.getElementById("nome-tatica-onze").textContent = t.length ? nomeTatica(t, listarTaticasPerfil()) : "";
+}
+
+function mostrarFaseOnze(fase) {
+  for (const b of document.querySelectorAll("[data-fase-onze]")) {
+    const ativa = b.dataset.faseOnze === fase;
+    b.classList.toggle("ativa", ativa);
+    b.setAttribute("aria-selected", String(ativa));
+  }
+  document.getElementById("grelha-onze-com").hidden = fase !== "com";
+  document.getElementById("grelha-onze-sem").hidden = fase !== "sem";
+  (fase === "com" ? escolhaOnze : escolhaSem).desenhar();
+}
+for (const b of document.querySelectorAll("[data-fase-onze]")) b.addEventListener("click", () => mostrarFaseOnze(b.dataset.faseOnze));
+
+// Usar uma tática guardada (sem jogadores): quem está no onze vai para os lugares dela.
+const selTaticaOnze = document.getElementById("sel-tatica-onze");
+function encherSelTaticas() {
+  const guardadas = listarTaticasPerfil();
+  selTaticaOnze.hidden = !guardadas.length;
+  selTaticaOnze.replaceChildren(
+    el("option", { value: "" }, "Tática guardada…"),
+    ...guardadas.map((t) => el("option", { value: String(t.id_tatica) }, t.nome))
+  );
+}
+selTaticaOnze.addEventListener("change", () => {
+  const t = listarTaticasPerfil().find((x) => String(x.id_tatica) === selTaticaOnze.value);
+  selTaticaOnze.value = "";
+  if (!t) return;
+  const atuais = [...escolhaOnze.ocupados()].map(([n, j]) => ({ id_jogador: j.id_jogador, com: n }));
+  const linhas = aplicarModelo(t.linhas, atuais, plantel, nivelNaPosicao);
+  encherOnze(linhas.map((l) => ({ id_jogador: l.id_jogador, lugar: l.com, lugar_sem_bola: l.sem, funcao: l.funcao, posicao: lugarNum(l.com)?.pos })));
 });
 
 function emCampoIds() {
@@ -533,8 +610,11 @@ function emCampoIds() {
 }
 
 // Põe jogadores nos lugares guardados (ou, se o lugar já estiver ocupado, no mais adequado para a posição).
-//   lista: [{ id_jogador, lugar, posicao }]
+//   lista: [{ id_jogador, lugar, posicao, lugar_sem_bola, funcao }]
 function encherOnze(lista) {
+  transicoes = new Map(lista.filter((t) => t.lugar != null).map((t) => [t.lugar, t.lugar_sem_bola ?? t.lugar]));
+  funcaoDoLugar = new Map(lista.filter((t) => t.lugar != null && t.funcao).map((t) => [t.lugar, t.funcao]));
+  escolhaSem.definir(new Map());
   const porId = new Map(plantel.map((j) => [j.id_jogador, j]));
   const novos = new Map();
   for (const t of lista) {
@@ -545,18 +625,29 @@ function encherOnze(lista) {
     if (num) novos.set(num, j);
   }
   escolhaOnze.definir(novos);
+  acertarSemBola();
 }
 
 // Repete o onze do último jogo in depth.
 btnOnzeUltimo.addEventListener("click", () => encherOnze(ultimoOnze(equipaAtual.team_id)));
-// Usa a tática da equipa (os lugares com bola).
-btnOnzeTatica.addEventListener("click", () =>
-  encherOnze(listarTatica(equipaAtual.team_id).map((t) => ({ id_jogador: t.id_jogador, lugar: t.lugar_com_bola, posicao: lugarNum(t.lugar_com_bola)?.pos })))
-);
-document.getElementById("btn-onze-limpar").addEventListener("click", () => escolhaOnze.limpar());
+// Usa a tática da equipa (com bola, sem bola e funções).
+const daTaticaDaEquipa = () =>
+  listarTatica(equipaAtual.team_id).map((t) => ({
+    id_jogador: t.id_jogador, lugar: t.lugar_com_bola, lugar_sem_bola: t.lugar_sem_bola, funcao: t.funcao, posicao: lugarNum(t.lugar_com_bola)?.pos,
+  }));
+btnOnzeTatica.addEventListener("click", () => encherOnze(daTaticaDaEquipa()));
+document.getElementById("btn-onze-limpar").addEventListener("click", () => {
+  transicoes = new Map();
+  funcaoDoLugar = new Map();
+  escolhaOnze.limpar();
+});
 
 function lerTitulares() {
-  return [...escolhaOnze.ocupados()].map(([num, j]) => ({ id_jogador: j.id_jogador, posicao: lugarNum(num).pos, lugar: num }));
+  const semDe = new Map([...escolhaSem.ocupados()].map(([n, j]) => [j.id_jogador, n]));
+  return [...escolhaOnze.ocupados()].map(([num, j]) => ({
+    id_jogador: j.id_jogador, posicao: lugarNum(num).pos, lugar: num,
+    lugar_sem_bola: semDe.get(j.id_jogador) ?? num, funcao: funcaoDoLugar.get(num) || null,
+  }));
 }
 
 // ----- Suplentes -----
@@ -623,7 +714,7 @@ function mostrarPasso(p) {
   }
   erroJogo.hidden = true;
   if (modo === "detalhado") btnGuardarJogo.textContent = p === "suplentes" ? "Começar jogo" : "Seguinte";
-  if (p === "onze") escolhaOnze.desenhar();
+  if (p === "onze") mostrarFaseOnze("com");
   if (p === "suplentes") desenharSuplentes();
   form.scrollTop = 0;
   dialogo.scrollTop = 0;
@@ -688,7 +779,14 @@ function abrirFormularioJogo() {
   // A duração da parte do último jogo in depth é a sugestão (camadas jovens jogam partes mais curtas).
   const ultimoDetalhado = listarJogos(equipaAtual.team_id).find((j) => j.modo === "detalhado");
   f.duracao.value = ultimoDetalhado?.duracao_parte || 45;
+  // O onze começa com a tática da equipa (a última que se mexeu, num jogo ou na página Tática).
+  transicoes = new Map();
+  funcaoDoLugar = new Map();
+  escolhaSem.definir(new Map());
   escolhaOnze.definir(new Map());
+  if (listarTatica(equipaAtual.team_id).length) encherOnze(daTaticaDaEquipa());
+  encherSelTaticas();
+  mostrarFaseOnze("com");
   btnOnzeUltimo.hidden = ultimoOnze(equipaAtual.team_id).length === 0;
   btnOnzeTatica.hidden = listarTatica(equipaAtual.team_id).length === 0;
   suplentesDesmarcados = new Set();

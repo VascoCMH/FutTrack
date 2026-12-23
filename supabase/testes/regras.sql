@@ -117,6 +117,21 @@ select set_config('request.jwt.claim.sub', '', false);
 select '52 sem conta vê equipas: ' || teste.r($$select count(*) from equipas$$);
 select '53 sem conta aceita convite: ' || teste.r($$select public.aceitar_convite('ABCDEF')$$);
 
+-- Táticas guardadas (de cada pessoa)
+set role authenticated;
+select teste.como('ana');
+select '60 Ana guarda tática: ' || teste.r($$insert into taticas_perfil (id, nome, linhas) values ('70000000-0000-4000-8000-000000000001', '4-3-3 pressão', '[{"com": 24, "sem": 24}]')$$);
+select '61 Ana guarda tática em nome do Bruno: ' || teste.r($$insert into taticas_perfil (id, user_id, nome) values ('70000000-0000-4000-8000-000000000002', (select id from auth.users where email = 'bruno@teste.pt'), 'x')$$);
+select teste.como('bruno');
+select '62 Bruno vê táticas da Ana: ' || teste.r($$select count(*) from taticas_perfil$$);
+select '63 Bruno muda tática da Ana: ' || teste.r($$update taticas_perfil set nome = 'roubada' returning nome$$);
+select '64 Bruno guarda a sua: ' || teste.r($$insert into taticas_perfil (id, nome) values ('70000000-0000-4000-8000-000000000003', 'minha')$$);
+select '65 Bruno passa a sua para a Ana: ' || teste.r($$update taticas_perfil set user_id = (select id from auth.users where email = 'ana@teste.pt') returning nome$$);
+select teste.como('ana');
+select '66 Ana vê: ' || teste.r($$select string_agg(nome, ',') from taticas_perfil$$);
+select '67 Ana muda o nome: ' || teste.r($$update taticas_perfil set nome = '4-3-3 alto' returning nome$$);
+select '68 titular com sem bola e função: ' || teste.r($$select count(*) from eventos where lugar_sem_bola is null and funcao is null$$);
+
 set role authenticated;
 select teste.como('ana');
 select '54 Ana apaga a conta: ' || teste.r($$select public.apagar_conta()$$);
@@ -124,4 +139,5 @@ reset role;
 select '55 sobra: utilizadores=' || (select string_agg(email, ',' order by email) from auth.users)
   || ' equipas=' || (select string_agg(nome_equipa, ',') from equipas)
   || ' jogos=' || (select count(*) from jogos) || ' eventos=' || (select count(*) from eventos)
-  || ' membros=' || (select count(*) from membros) || ' convites=' || (select count(*) from convites);
+  || ' membros=' || (select count(*) from membros) || ' convites=' || (select count(*) from convites)
+  || ' táticas=' || (select string_agg(nome, ',') from taticas_perfil);

@@ -2144,7 +2144,7 @@ body.a-arrastar, body.a-arrastar * { cursor: grabbing !important; user-select: n
   .conteudo-plano { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); gap: 8px; }
   .barra-plano { gap: 8px 10px; }
   .dica-plano { order: 5; flex-basis: 100%; font-size: 12px; }
-  .barra-plano .btn { margin-left: auto; }
+  .barra-plano .botoes-plano { margin-left: auto; }
   .abas-plano { display: grid; order: 4; flex: 1 1 100%; }
   .corpo-plano { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 8px; }
   .campos-plano { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
@@ -2225,3 +2225,37 @@ body.a-arrastar, body.a-arrastar * { cursor: grabbing !important; user-select: n
 .ligacao:disabled { opacity: 0.5; }
 .linha-botao-conta { display: flex; justify-content: flex-end; margin: -6px 0 16px; }
 .zona-sair-conta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin: 4px 0 18px; padding-top: 16px; border-top: 1px solid var(--linha); }
+
+/* ---------- Várias táticas ---------- */
+.nome-tatica-plano { font-size: 13px; font-weight: 700; color: var(--texto); background: var(--superficie); border: 1px solid var(--linha); border-radius: 999px; padding: 4px 10px; }
+.nome-tatica-plano:empty { display: none; }
+.botoes-plano { display: flex; gap: 6px; flex-wrap: wrap; }
+.titulo-lista-taticas { margin: 16px 0 8px; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--texto-suave); }
+.form-taticas h2 { margin-bottom: 4px; }
+.lista-taticas { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.item-tatica { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--linha); border-radius: 12px; background: var(--superficie-2); }
+.info-tatica { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13px; color: var(--texto-suave); }
+.info-tatica strong { color: var(--texto); font-size: 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.marca-atual { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; background: var(--destaque); color: #0f1712; border-radius: 999px; padding: 2px 7px; }
+.botoes-tatica { display: flex; flex-direction: column; gap: 6px; }
+.jogos-tatica summary { cursor: pointer; color: var(--destaque); font-size: 12px; margin-top: 2px; }
+.jogos-tatica ul { margin: 6px 0 0; padding-left: 16px; display: grid; gap: 3px; }
+.jogos-tatica a { color: var(--texto); }
+.mini-campos { display: flex; gap: 4px; }
+.mini-campo { position: relative; width: 44px; height: 56px; border-radius: 5px; background: #1f5f35; border: 1px solid rgba(255, 255, 255, 0.25); }
+.mini-campo::after { content: ""; position: absolute; left: 0; right: 0; top: 0; border-top: 1px solid rgba(255, 255, 255, 0.3); }
+.mini-ponto { position: absolute; left: var(--l); top: calc(4% + var(--t) * 0.9); width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff; }
+.mini-campo + .mini-campo { background: #2a4a37; }
+@media (max-width: 640px) {
+  .item-tatica { grid-template-columns: auto minmax(0, 1fr); }
+  .botoes-tatica { grid-column: 1 / -1; flex-direction: row; justify-content: flex-end; }
+}
+.abas-plano.abas-onze { display: grid; min-width: 220px; }
+.barra-onze { align-items: center; }
+.sel-tatica-onze { padding: 7px 10px; border-radius: 10px; border: 1px solid var(--linha); background: var(--superficie-2); color: var(--texto); font: inherit; font-size: 13px; }
+.titulo-onze-jogo { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.abas-plano.abas-onze-jogo { display: grid; }
+.abas-plano.abas-onze-jogo[hidden] { display: none; }
+.abas-onze-jogo .aba-plano { padding: 5px 10px; font-size: 12px; }
+.nome-tatica-jogo { margin: 0; padding: 8px 16px 0; font-size: 13px; color: var(--texto-suave); }
+.nome-tatica-jogo:empty { display: none; }

@@ -7,7 +7,8 @@
 // - Arrastar um jogador do campo para o plantel tira-o da tática.
 // - Carregar num jogador abre a função dele (texto livre, até 300 caracteres).
 // A tática tem no máximo 11 jogadores e fica na tabela `tatica`; cada um tem lugar com e sem bola.
-import { listarJogadores, listarTatica, guardarTatica } from "./db.js";
+import { listarJogadores, listarTatica, guardarTatica, listarTaticasPerfil, guardarTaticaPerfil, apagarTaticaPerfil, taticasUsadas } from "./db.js";
+import { assinatura, nomeTatica, descricao, aplicarModelo } from "./taticas.js";
 import { el, camisolaJogador } from "./util.js";
 import { nomeMostrado } from "./vista-plantel.js";
 import { LUGARES, lugar as lugarNum, lugarParaPosicao } from "./lugares.js";
@@ -207,6 +208,7 @@ function desenharLista() {
 
 function desenhar() {
   contagem.textContent = `${linhas.size}/${MAX}`;
+  desenharNome();
   for (const f of FASES) desenharCampo(f);
   desenharLista();
 }
@@ -380,3 +382,166 @@ export async function mostrarPlano(eq) {
   mostrarFase("com");
   desenhar();
 }
+
+// ---------- Várias táticas: guardar, carregar e as usadas nos jogos ----------
+
+const nomeEl = $("nome-tatica-plano");
+const linhasAtuais = () => [...linhas.values()].map((l) => ({ id_jogador: l.id_jogador, com: l.com, sem: l.sem, funcao: l.funcao?.trim() || null }));
+
+function desenharNome() {
+  if (!linhas.size) {
+    nomeEl.textContent = "";
+    return;
+  }
+  const atual = linhasAtuais();
+  const a = assinatura(atual);
+  const usada = taticasUsadas(equipa.team_id).find((t) => t.assinatura === a);
+  nomeEl.textContent = nomeTatica(atual, listarTaticasPerfil()) + (usada ? ` · ${usada.jogos.length} ${usada.jogos.length === 1 ? "jogo" : "jogos"}` : "");
+}
+
+// Pequenos campos com os lugares (com e sem bola), para reconhecer a tática numa lista.
+function miniCampos(ls) {
+  const um = (fase) =>
+    el(
+      "span",
+      { class: "mini-campo", title: fase === "com" ? "Com bola" : "Sem bola" },
+      ...ls.map((l) => {
+        const lg = lugarNum(fase === "com" ? l.com : l.sem ?? l.com);
+        return lg ? el("span", { class: "mini-ponto", "--l": `${lg.y}%`, "--t": `${lg.top}%` }) : null;
+      })
+    );
+  return el("span", { class: "mini-campos" }, um("com"), um("sem"));
+}
+
+// Vitórias, empates e derrotas (só jogos terminados).
+function balanco(jogos) {
+  let v = 0, e = 0, d = 0;
+  for (const g of jogos) {
+    if (g.estado !== "terminado") continue;
+    if (g.golos_nossos > g.golos_adversario) v++;
+    else if (g.golos_nossos < g.golos_adversario) d++;
+    else e++;
+  }
+  return `${jogos.length} ${jogos.length === 1 ? "jogo" : "jogos"} · ${v}V ${e}E ${d}D`;
+}
+
+const dataCurta = (d) => (d ? d.split("-").reverse().slice(0, 2).join("/") : "");
+
+function substituir(novas, origem) {
+  const a = assinatura(linhasAtuais());
+  if (linhas.size && a !== assinatura(novas) && !confirm(`Trocar a tática atual por «${origem}»? Os jogadores mudam de lugar.`)) return false;
+  linhas = new Map();
+  for (const l of novas) if (jogadorPorId(l.id_jogador)) linhas.set(l.id_jogador, { id_jogador: l.id_jogador, com: l.com, sem: l.sem ?? l.com, funcao: l.funcao || "" });
+  mudou();
+  return true;
+}
+
+// Guardar com nome
+const dialogoGuardar = $("dialogo-guardar-tatica");
+const nomeGuardar = $("nome-guardar-tatica");
+const avisoGuardar = $("aviso-guardar-tatica");
+let paraGuardar = null; // linhas a guardar (a atual, ou uma usada num jogo)
+
+function abrirGuardar(ls) {
+  if (!ls.length) {
+    avisar("Põe primeiro jogadores na tática.");
+    return;
+  }
+  paraGuardar = ls;
+  const igual = listarTaticasPerfil().find((t) => assinatura(t.linhas) === assinatura(ls));
+  nomeGuardar.value = igual ? igual.nome : descricao(ls);
+  avisoGuardar.hidden = !igual;
+  avisoGuardar.textContent = igual ? `Já tens esta tática guardada como «${igual.nome}». Guardar muda o nome e as funções dela.` : "";
+  dialogoGuardar.showModal();
+  nomeGuardar.select();
+}
+$("btn-plano-guardar").addEventListener("click", () => abrirGuardar(linhasAtuais()));
+$("btn-cancelar-guardar-tatica").addEventListener("click", () => dialogoGuardar.close());
+$("form-guardar-tatica").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const nome = nomeGuardar.value.trim();
+  if (!nome || !paraGuardar) return;
+  await guardarTaticaPerfil(nome, paraGuardar);
+  dialogoGuardar.close();
+  avisar(`Tática «${nome}» guardada.`);
+  desenharNome();
+  if (dialogoTaticas.open) desenharTaticas();
+});
+
+// Lista de táticas (as minhas e as usadas nos jogos)
+const dialogoTaticas = $("dialogo-taticas");
+
+function botao(texto, classe, acao) {
+  const b = el("button", { type: "button", class: `btn ${classe} pequeno` }, texto);
+  b.addEventListener("click", acao);
+  return b;
+}
+
+function desenharTaticas() {
+  const atual = assinatura(linhasAtuais());
+  const guardadas = listarTaticasPerfil();
+  const usadas = taticasUsadas(equipa.team_id);
+  const marca = (a) => (linhas.size && a === atual ? el("span", { class: "marca-atual" }, "Atual") : null);
+
+  $("lista-taticas-perfil").replaceChildren(
+    ...(guardadas.length
+      ? guardadas.map((t) => {
+          const a = assinatura(t.linhas);
+          const jogos = usadas.find((u) => u.assinatura === a)?.jogos || [];
+          return el(
+            "li",
+            { class: "item-tatica" },
+            miniCampos(t.linhas),
+            el("div", { class: "info-tatica" },
+              el("strong", {}, t.nome, marca(a)),
+              el("span", {}, descricao(t.linhas)),
+              el("span", {}, jogos.length ? `Nesta equipa: ${balanco(jogos)}` : "Ainda não usada nesta equipa")),
+            el("div", { class: "botoes-tatica" },
+              botao("Carregar", "primario", () => {
+                const novas = aplicarModelo(t.linhas, linhasAtuais(), plantel, nivelNaPosicao);
+                if (substituir(novas, t.nome)) dialogoTaticas.close();
+              }),
+              botao("Apagar", "secundario", async () => {
+                if (!confirm(`Apagar a tática «${t.nome}»? Os jogos em que foi usada não mudam.`)) return;
+                await apagarTaticaPerfil(t.id_tatica);
+                desenharTaticas();
+                desenharNome();
+              }))
+          );
+        })
+      : [el("li", { class: "nota" }, "Ainda não guardaste nenhuma. Usa «Guardar tática» para lhe dar um nome.")])
+  );
+
+  $("lista-taticas-usadas").replaceChildren(
+    ...(usadas.length
+      ? usadas.map((u) => {
+          const nome = nomeTatica(u.linhas, guardadas);
+          return el(
+            "li",
+            { class: "item-tatica" },
+            miniCampos(u.linhas),
+            el("div", { class: "info-tatica" },
+              el("strong", {}, nome, marca(u.assinatura)),
+              el("span", {}, balanco(u.jogos)),
+              el("details", { class: "jogos-tatica" },
+                el("summary", {}, "Ver jogos"),
+                el("ul", {}, ...u.jogos.map((g) =>
+                  el("li", {}, el("a", { href: `#/jogo/${g.game_id}` },
+                    `${dataCurta(g.data)} · ${g.nome_adversario}${g.local === "fora" ? " (fora)" : ""} · ${g.golos_nossos}-${g.golos_adversario}${g.estado === "terminado" ? "" : " (a decorrer)"}`)))))),
+            el("div", { class: "botoes-tatica" },
+              botao("Carregar", "primario", () => {
+                if (substituir(u.linhas, nome)) dialogoTaticas.close();
+              }),
+              guardadas.some((t) => assinatura(t.linhas) === u.assinatura) ? null : botao("Guardar", "secundario", () => abrirGuardar(u.linhas)))
+          );
+        })
+      : [el("li", { class: "nota" }, "Ainda não há jogos in depth com o onze no campo.")])
+  );
+}
+$("btn-plano-taticas").addEventListener("click", () => {
+  desenharTaticas();
+  dialogoTaticas.showModal();
+});
+dialogoTaticas.addEventListener("click", (e) => {
+  if (e.target.closest("a")) dialogoTaticas.close();
+});
