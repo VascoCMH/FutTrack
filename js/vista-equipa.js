@@ -18,6 +18,7 @@ import { el, elementoLogo, corTexto, formatarData, hojeISO, UrlsImagens } from "
 import { mostrarPlantel } from "./vista-plantel.js";
 import { mostrarTatica } from "./vista-tatica.js";
 import { mostrarPlano } from "./vista-plano.js";
+import { mostrarEstatisticas } from "./vista-estatisticas.js";
 import { editarEquipa } from "./vista-equipas.js";
 import { nomeMostrado } from "./vista-plantel.js";
 import { criarEscolhaOnze } from "./escolha-onze.js";
@@ -194,10 +195,12 @@ const sepTatica = document.getElementById("sep-tatica");
 const secaoTatica = document.getElementById("secao-tatica");
 const sepPlano = document.getElementById("sep-plano");
 const secaoPlano = document.getElementById("secao-plano");
+const sepEstatisticas = document.getElementById("sep-estatisticas");
+const secaoEstatisticas = document.getElementById("secao-estatisticas");
 const btnNovoJogo = document.getElementById("btn-novo-jogo");
 const btnNovoJogador = document.getElementById("btn-novo-jogador");
 
-// separador: "jogos", "plantel", "tatica" (a tática da equipa) ou "quadro" (o Tactics board)
+// separador: "jogos", "plantel", "tatica" (a tática da equipa), "quadro" (o Tactics board) ou "estatisticas"
 export async function mostrarEquipa(team_id, separador = "jogos") {
   const equipa = obterEquipa(team_id);
   if (!equipa) {
@@ -222,11 +225,13 @@ export async function mostrarEquipa(team_id, separador = "jogos") {
   sepPlantel.href = `#/equipa/${equipa.team_id}/plantel`;
   sepPlano.href = `#/equipa/${equipa.team_id}/tatica`;
   sepTatica.href = `#/equipa/${equipa.team_id}/quadro`;
+  sepEstatisticas.href = `#/equipa/${equipa.team_id}/estatisticas`;
   const secoes = {
     jogos: [sepJogos, secaoJogos, btnNovoJogo],
     plantel: [sepPlantel, secaoPlantel, btnNovoJogador],
     tatica: [sepPlano, secaoPlano, null],
     quadro: [sepTatica, secaoTatica, null],
+    estatisticas: [sepEstatisticas, secaoEstatisticas, null],
   };
   for (const [nome, [sep, secao, fab]] of Object.entries(secoes)) {
     const ativo = nome === separador;
@@ -235,6 +240,11 @@ export async function mostrarEquipa(team_id, separador = "jogos") {
     secao.hidden = !ativo;
     if (fab) fab.hidden = !ativo;
   }
+  // No telemóvel os separadores deslizam: o ativo fica sempre à vista.
+  const ativoSep = secoes[separador]?.[0];
+  const barra = ativoSep?.parentElement;
+  if (barra && barra.scrollWidth > barra.clientWidth)
+    barra.scrollLeft = ativoSep.offsetLeft - (barra.clientWidth - ativoSep.offsetWidth) / 2;
 
   // No Tactics board a página não faz scroll: o quadro ocupa o espaço que sobra.
   document.body.classList.toggle("sem-scroll", separador === "quadro" || separador === "tatica");
@@ -242,6 +252,7 @@ export async function mostrarEquipa(team_id, separador = "jogos") {
   if (separador === "plantel") await mostrarPlantel(equipa);
   else if (separador === "tatica") await mostrarPlano(equipa);
   else if (separador === "quadro") await mostrarTatica(equipa);
+  else if (separador === "estatisticas") mostrarEstatisticas(equipa, { bola });
   else desenharJogos();
 }
 

@@ -621,8 +621,9 @@ a.equipa:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px
   .numero .valor { font-size: 16px; }
   .cabecalho-equipa { grid-template-columns: auto 1fr; padding-left: 12px; padding-right: 12px; }
   .cabecalho-equipa .voltar span { display: none; }
-  .separadores { grid-column: 1 / -1; justify-self: start; gap: 2px; max-width: 100%; }
-  .separador { padding: 8px 8px; font-size: 11px; letter-spacing: 0.5px; white-space: nowrap; }
+  .separadores { grid-column: 1 / -1; justify-self: stretch; gap: 2px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .separadores::-webkit-scrollbar { display: none; }
+  .separador { padding: 8px 7px; font-size: 11px; letter-spacing: 0.3px; white-space: nowrap; flex: 0 0 auto; }
   .identidade h1 { font-size: 17px; }
   .linha-campos { flex-direction: column; gap: 0; }
 }
@@ -2259,3 +2260,49 @@ body.a-arrastar, body.a-arrastar * { cursor: grabbing !important; user-select: n
 .abas-onze-jogo .aba-plano { padding: 5px 10px; font-size: 12px; }
 .nome-tatica-jogo { margin: 0; padding: 8px 16px 0; font-size: 13px; color: var(--texto-suave); }
 .nome-tatica-jogo:empty { display: none; }
+
+/* ---------- Estatísticas da equipa ---------- */
+.conteudo-estatisticas { max-width: 1200px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 16px; align-items: start; }
+.menu-estatisticas { position: sticky; top: 12px; display: grid; gap: 4px; padding: 8px; background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio); }
+.item-menu-est { text-align: left; padding: 10px 12px; border: 0; border-radius: 10px; background: none; color: var(--texto-suave); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.item-menu-est:hover { color: var(--texto); background: var(--superficie-2); }
+.item-menu-est.ativo { color: var(--texto); background: var(--superficie-2); box-shadow: inset 3px 0 0 var(--destaque); }
+.corpo-estatisticas { display: grid; gap: 14px; min-width: 0; }
+.corpo-painel-est { padding: 12px 16px 16px; }
+.corpo-painel-est > .nota:last-child { margin-bottom: 0; }
+.grelha-habitual { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 16px; align-items: start; padding: 0 16px; }
+.lista-onze-habitual { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
+.lista-onze-habitual li { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 10px; border-radius: 10px; background: var(--superficie-2); font-size: 14px; }
+.pos-habitual { font-size: 11px; font-weight: 800; letter-spacing: 0.5px; color: var(--destaque); }
+.nome-habitual { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pontos-habitual { font-size: 12px; color: var(--texto-suave); font-variant-numeric: tabular-nums; }
+.nota-habitual { padding: 10px 16px 0; margin: 0 0 14px; font-size: 12px; }
+.corpo-painel-est .nota-habitual { padding: 10px 0 0; }
+.item-tatica-est { grid-template-columns: auto minmax(0, 1fr) auto; }
+.numeros-tatica { display: grid; grid-template-columns: repeat(4, auto); gap: 4px 14px; text-align: center; }
+.numeros-tatica .numero { display: flex; flex-direction: column; }
+.numeros-tatica .valor { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.numeros-tatica .sigla { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--texto-suave); }
+.tabela-est-caixa { overflow-x: auto; margin: 0 -16px; padding: 0 16px; }
+.tabela-est { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.tabela-est th, .tabela-est td { padding: 7px 6px; text-align: center; border-bottom: 1px solid var(--linha); white-space: nowrap; }
+.tabela-est thead th { position: sticky; top: 0; background: var(--superficie); }
+.tabela-est .col-nome { text-align: left; position: sticky; left: 0; background: var(--superficie); z-index: 1; font-weight: 700; }
+.tabela-est tbody tr:hover td, .tabela-est tbody tr:hover th { background: var(--superficie-2); }
+.tabela-est td.ordenada { color: var(--texto); font-weight: 700; }
+.tabela-est td { color: var(--texto-suave); }
+.num-est { display: inline-block; min-width: 24px; color: var(--texto-suave); font-weight: 600; }
+.ordenar { border: 0; background: none; color: var(--texto-suave); font: inherit; font-size: 11px; font-weight: 800; letter-spacing: 0.5px; cursor: pointer; padding: 2px; white-space: nowrap; }
+.ordenar:hover { color: var(--texto); }
+@media (max-width: 760px) {
+  .conteudo-estatisticas { grid-template-columns: minmax(0, 1fr); padding: 10px; gap: 10px; }
+  .menu-estatisticas { position: static; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 4px; }
+  .item-menu-est { text-align: center; padding: 8px 6px; font-size: 14px; }
+  .item-menu-est.ativo { box-shadow: inset 0 -2px 0 var(--destaque); }
+  .grelha-habitual { grid-template-columns: minmax(0, 1fr); padding: 0 10px; }
+  .item-tatica-est { grid-template-columns: auto minmax(0, 1fr); }
+  .numeros-tatica { grid-column: 1 / -1; grid-template-columns: repeat(4, 1fr); }
+}
+@media (max-width: 760px) {
+  .corpo-estatisticas .resumo-numeros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
+}

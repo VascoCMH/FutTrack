@@ -400,7 +400,7 @@ function desenharNome() {
 }
 
 // Pequenos campos com os lugares (com e sem bola), para reconhecer a tática numa lista.
-function miniCampos(ls) {
+export function miniCampos(ls) {
   const um = (fase) =>
     el(
       "span",
@@ -414,7 +414,7 @@ function miniCampos(ls) {
 }
 
 // Vitórias, empates e derrotas (só jogos terminados).
-function balanco(jogos) {
+export function balanco(jogos) {
   let v = 0, e = 0, d = 0;
   for (const g of jogos) {
     if (g.estado !== "terminado") continue;

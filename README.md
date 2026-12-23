@@ -177,6 +177,7 @@ As imagens (logotipos e fotos) ficam na tabela `imagens`, dentro do ficheiro SQL
 - `js/lugares.js`: os 24 lugares da grelha (números de 1 a 24)
 - `js/escolha-onze.js`: grelha para pôr jogadores nos lugares (escolha do onze de um jogo)
 - `js/campo-onze.js`: onze inicial no ecrã do jogo, com símbolos de golos, assistências, substituições e cartões
+- `js/vista-estatisticas.js`: separador Estatísticas (barra lateral): Resumo (registo, forma e onze habitual), Táticas (as usadas, com jogos e % de vitórias) e Plantel (tabela ordenável: minutos, golos e assistências por 90 min, remates, % à baliza, faltas, cartões…). O onze habitual usa a tática mais usada e, para cada lugar com → sem bola, os minutos de cada jogador com bola nessa posição mais os minutos sem bola na posição de destino (`minutosPorPosicao` e `onzeHabitual` em `js/estatisticas.js`). Não há tabelas próprias: tudo vem dos jogos e eventos.
 - `js/taticas.js`: comparar táticas (assinatura), dar-lhes nome (desenho, ex.: 4-1-2-2-1) e pôr uma tática guardada numa equipa
 - `js/vista-plano.js`: separador Tática (com «Guardar tática» e «Táticas»: as guardadas e as usadas nos jogos): os campos com bola e sem bola lado a lado e o plantel à direita; arrasta-se um jogador para um lugar (em cima de outro, substitui-o nos dois campos; para o plantel, sai da tática) e carregar num jogador abre a função dele
 - `js/vista-plantel.js`: plantel (ordenável por coluna, com destaques ao lado no computador), ficha do jogador e criação de jogadores
