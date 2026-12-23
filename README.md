@@ -6,6 +6,8 @@ App offline para guardar estatísticas de futebol. Os dados ficam numa base de d
 - **App de Android** (Capacitor): os dados ficam na app. Usa "Guardar uma cópia" para os guardar no Drive, por exemplo.
 - **No browser** (PWA): os dados ficam no IndexedDB do browser.
 
+A sincronização na nuvem e a partilha entre treinadores (com conta) estão a ser feitas por fases; a base de dados está em [`supabase/`](supabase/LEIA-ME.md).
+
 Em todas, a página inicial tem "Guardar uma cópia" e "Abrir uma cópia…". Uma cópia é um ficheiro `.sqlite` com tudo (equipas, jogadores, jogos, tática e imagens), e serve também para passar os dados de um aparelho para outro.
 
 ## Instalar as apps
