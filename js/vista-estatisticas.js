@@ -13,6 +13,7 @@ import { lugar as lugarNum } from "./lugares.js";
 import { nomeMostrado } from "./vista-plantel.js";
 import { nomeTatica, descricao } from "./taticas.js";
 import { miniCampos } from "./vista-plano.js";
+import { t, pos } from "./i18n.js";
 
 const corpo = document.getElementById("corpo-estatisticas");
 let equipa = null;
@@ -87,10 +88,10 @@ function desenharResumo() {
   const r = resumoJogos(equipa.team_id);
   const dg = r.marcados - r.sofridos;
   const numeros = [
-    ["J", r.jogos, "Jogos"], ["V", r.vitorias, "Vitórias"], ["E", r.empates, "Empates"], ["D", r.derrotas, "Derrotas"],
-    ["GM", r.marcados, "Golos marcados"], ["GS", r.sofridos, "Golos sofridos"], ["DG", dg > 0 ? `+${dg}` : `${dg}`, "Diferença de golos"],
-    ["%V", pct(r.vitorias, r.jogos), "Percentagem de vitórias"],
-  ];
+    ["J@sigla", r.jogos, "Jogos"], ["V@sigla", r.vitorias, "Vitórias"], ["E@sigla", r.empates, "Empates"], ["D@sigla", r.derrotas, "Derrotas"],
+    ["GM@sigla", r.marcados, "Golos marcados"], ["GS@sigla", r.sofridos, "Golos sofridos"], ["DG@sigla", dg > 0 ? `+${dg}` : `${dg}`, "Diferença de golos"],
+    ["%V@sigla", pct(r.vitorias, r.jogos), "Percentagem de vitórias"],
+  ].map(([si, v, ti]) => [t(si), v, t(ti)]);
   const ultimos = jogos.filter((j) => j.estado !== "em_curso").slice(0, 5).reverse();
   const forma = el("div", { class: "forma" },
     ...(ultimos.length
@@ -154,12 +155,12 @@ function desenharOnzeHabitual(jogos) {
       .map((o) => {
         const pc = lugarNum(o.com).pos, ps = lugarNum(o.sem).pos;
         return el("li", {},
-          el("span", { class: "pos-habitual" }, pc === ps ? pc : `${pc} → ${ps}`),
+          el("span", { class: "pos-habitual" }, pc === ps ? pos(pc) : `${pos(pc)} → ${pos(ps)}`),
           el("span", { class: "nome-habitual" }, o.jogador ? nomeMostrado(o.jogador) : "—"));
       }));
   const s = el("section", { class: "painel painel-habitual" },
     el("div", { class: "painel-titulo titulo-onze-jogo" }, el("h2", {}, "Onze habitual"), abas),
-    el("p", { class: "nome-tatica-jogo" }, `Tática mais usada: ${nome} · ${tatica.jogos.length} ${tatica.jogos.length === 1 ? "jogo" : "jogos"}`),
+    el("p", { class: "nome-tatica-jogo" }, t(tatica.jogos.length === 1 ? "Tática mais usada: {x} · {n} jogo" : "Tática mais usada: {x} · {n} jogos", { x: nome, n: tatica.jogos.length })),
     el("div", { class: "grelha-habitual" },
       el("div", { class: "em-campo" }, campoOnze(lugares, { equipa })),
       el("div", { class: "lado-habitual" },
@@ -198,11 +199,11 @@ function desenharTaticas() {
                 el("summary", {}, "Ver jogos"),
                 el("ul", {}, ...u.jogos.map((g) =>
                   el("li", {}, el("a", { href: `#/jogo/${g.game_id}` },
-                    `${g.data.split("-").reverse().join("/")} · ${g.nome_adversario} · ${g.golos_nossos}-${g.golos_adversario}${g.estado === "terminado" ? "" : " (a decorrer)"}`)))))),
+                    `${g.data.split("-").reverse().join("/")} · ${g.nome_adversario} · ${g.golos_nossos}-${g.golos_adversario}${g.estado === "terminado" ? "" : t(" (a decorrer)")}`)))))),
             el("div", { class: "numeros-tatica" },
               el("div", { class: "numero" }, el("span", { class: "valor" }, `${u.jogos.length}`), el("span", { class: "sigla" }, "Jogos")),
               el("div", { class: "numero" }, el("span", { class: "valor" }, pct(c.v, c.jogos)), el("span", { class: "sigla" }, "Vitórias")),
-              el("div", { class: "numero" }, el("span", { class: "valor" }, `${c.v}-${c.e}-${c.d}`), el("span", { class: "sigla" }, "V-E-D")),
+              el("div", { class: "numero" }, el("span", { class: "valor" }, `${c.v}-${c.e}-${c.d}`), el("span", { class: "sigla" }, t("V-E-D@sigla"))),
               el("div", { class: "numero" }, el("span", { class: "valor" }, `${c.gm}-${c.gs}`), el("span", { class: "sigla" }, "Golos")))))))
   );
 }
@@ -211,24 +212,24 @@ function desenharTaticas() {
 
 const por90 = (n, min) => (min > 0 ? ((n * 90) / min).toFixed(2) : "—");
 const COLUNAS = [
-  { id: "nome", sigla: "Jogador", titulo: "Jogador", valor: (j) => nomeMostrado(j).toLowerCase(), texto: (j) => nomeMostrado(j), texto_: true },
-  { id: "jogos", sigla: "J", titulo: "Jogos em que jogou", valor: (j, e) => e.jogos },
-  { id: "titular", sigla: "Tit", titulo: "Jogos como titular", valor: (j, e) => e.titular },
-  { id: "minutos", sigla: "Min", titulo: "Minutos jogados (só jogos ao vivo terminados)", valor: (j, e) => e.minutos },
-  { id: "golos", sigla: "G", titulo: "Golos (inclui penáltis)", valor: (j, e) => e.golos },
-  { id: "assistencias", sigla: "A", titulo: "Assistências", valor: (j, e) => e.assistencias },
-  { id: "g90", sigla: "G/90", titulo: "Golos por 90 minutos", valor: (j, e) => (e.minutos ? e.golos / e.minutos : -1), texto: (j, e) => por90(e.golos, e.minutos) },
-  { id: "a90", sigla: "A/90", titulo: "Assistências por 90 minutos", valor: (j, e) => (e.minutos ? e.assistencias / e.minutos : -1), texto: (j, e) => por90(e.assistencias, e.minutos) },
-  { id: "minGolo", sigla: "Min/G", titulo: "Minutos por golo", valor: (j, e) => (e.golos && e.minutos ? -e.minutos / e.golos : -1e9), texto: (j, e) => (e.golos && e.minutos ? Math.round(e.minutos / e.golos) : "—") },
-  { id: "remates", sigla: "Rem", titulo: "Remates (inclui golos e penáltis)", valor: (j, e) => e.remates },
-  { id: "baliza", sigla: "RB", titulo: "Remates à baliza", valor: (j, e) => e.rematesBaliza },
-  { id: "pctBaliza", sigla: "%RB", titulo: "Percentagem de remates à baliza", valor: (j, e) => (e.remates ? e.rematesBaliza / e.remates : -1), texto: (j, e) => pct(e.rematesBaliza, e.remates) },
-  { id: "penaltis", sigla: "Pen", titulo: "Penáltis marcados / batidos", valor: (j, e) => e.golosPenalti, texto: (j, e) => (e.penaltisBatidos ? `${e.golosPenalti}/${e.penaltisBatidos}` : "0") },
-  { id: "fc", sigla: "FC", titulo: "Faltas cometidas", valor: (j, e) => e.faltasCometidas },
-  { id: "fs", sigla: "FS", titulo: "Faltas sofridas", valor: (j, e) => e.faltasSofridas },
-  { id: "cantos", sigla: "Can", titulo: "Cantos marcados", valor: (j, e) => e.cantos },
-  { id: "amarelos", sigla: "Am", titulo: "Cartões amarelos", valor: (j, e) => e.amarelos },
-  { id: "vermelhos", sigla: "Ve", titulo: "Cartões vermelhos", valor: (j, e) => e.vermelhos },
+  { id: "nome", sigla: t("Jogador@sigla"), titulo: "Jogador", valor: (j) => nomeMostrado(j).toLowerCase(), texto: (j) => nomeMostrado(j), texto_: true },
+  { id: "jogos", sigla: t("J@sigla"), titulo: "Jogos em que jogou", valor: (j, e) => e.jogos },
+  { id: "titular", sigla: t("Tit@sigla"), titulo: "Jogos como titular", valor: (j, e) => e.titular },
+  { id: "minutos", sigla: t("Min@sigla"), titulo: "Minutos jogados (só jogos ao vivo terminados)", valor: (j, e) => e.minutos },
+  { id: "golos", sigla: t("G@sigla"), titulo: "Golos (inclui penáltis)", valor: (j, e) => e.golos },
+  { id: "assistencias", sigla: t("A@sigla"), titulo: "Assistências", valor: (j, e) => e.assistencias },
+  { id: "g90", sigla: t("G/90@sigla"), titulo: "Golos por 90 minutos", valor: (j, e) => (e.minutos ? e.golos / e.minutos : -1), texto: (j, e) => por90(e.golos, e.minutos) },
+  { id: "a90", sigla: t("A/90@sigla"), titulo: "Assistências por 90 minutos", valor: (j, e) => (e.minutos ? e.assistencias / e.minutos : -1), texto: (j, e) => por90(e.assistencias, e.minutos) },
+  { id: "minGolo", sigla: t("Min/G@sigla"), titulo: "Minutos por golo", valor: (j, e) => (e.golos && e.minutos ? -e.minutos / e.golos : -1e9), texto: (j, e) => (e.golos && e.minutos ? Math.round(e.minutos / e.golos) : "—") },
+  { id: "remates", sigla: t("Rem@sigla"), titulo: "Remates (inclui golos e penáltis)", valor: (j, e) => e.remates },
+  { id: "baliza", sigla: t("RB@sigla"), titulo: "Remates à baliza", valor: (j, e) => e.rematesBaliza },
+  { id: "pctBaliza", sigla: t("%RB@sigla"), titulo: "Percentagem de remates à baliza", valor: (j, e) => (e.remates ? e.rematesBaliza / e.remates : -1), texto: (j, e) => pct(e.rematesBaliza, e.remates) },
+  { id: "penaltis", sigla: t("Pen@sigla"), titulo: "Penáltis marcados / batidos", valor: (j, e) => e.golosPenalti, texto: (j, e) => (e.penaltisBatidos ? `${e.golosPenalti}/${e.penaltisBatidos}` : "0") },
+  { id: "fc", sigla: t("FC@sigla"), titulo: "Faltas cometidas", valor: (j, e) => e.faltasCometidas },
+  { id: "fs", sigla: t("FS@sigla"), titulo: "Faltas sofridas", valor: (j, e) => e.faltasSofridas },
+  { id: "cantos", sigla: t("Can@sigla"), titulo: "Cantos marcados", valor: (j, e) => e.cantos },
+  { id: "amarelos", sigla: t("Am@sigla"), titulo: "Cartões amarelos", valor: (j, e) => e.amarelos },
+  { id: "vermelhos", sigla: t("Ve@sigla"), titulo: "Cartões vermelhos", valor: (j, e) => e.vermelhos },
 ];
 
 function desenharPlantel() {

@@ -19,6 +19,7 @@ import {
   tratarRegressoDoEmail,
 } from "./nuvem.js";
 import { iniciarSync, sincronizar, estadoSync, aoMudarSync, contaEntrou, contaSaiu, contaApagada, equipasSoNoAparelho, juntarEquipasAConta } from "./sync.js";
+import { t, LOCALE } from "./i18n.js";
 
 const MIN_PALAVRA_PASSE = 8;
 
@@ -109,17 +110,17 @@ async function atualizarPerfil(aviso) {
 // ---------- Estado da sincronização ----------
 
 const estadoSyncEl = el("p", { class: "estado-sync", role: "status" });
-const hora = (d) => d.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
+const hora = (d) => d.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
 
 function mostrarEstadoSync(e) {
-  const pend = e.pendentes ? ` · ${e.pendentes} ${e.pendentes === 1 ? "alteração" : "alterações"} por enviar` : "";
+  const pend = e.pendentes ? t(e.pendentes === 1 ? "{n} alteração por enviar" : "{n} alterações por enviar", { n: e.pendentes }) : "";
   let texto;
   estadoSyncEl.className = `estado-sync ${e.fase}`;
-  if (e.fase === "a-sincronizar") texto = "A sincronizar…";
-  else if (e.fase === "sem-rede") texto = `Sem internet${pend || ""}. Envio quando houver rede.`;
-  else if (e.fase === "erro") texto = `Não foi possível sincronizar: ${e.erro}`;
-  else if (e.quando) texto = `Sincronizado às ${hora(e.quando)}${pend}`;
-  else texto = pend ? pend.slice(3) : "Sincronização ligada.";
+  if (e.fase === "a-sincronizar") texto = t("A sincronizar…");
+  else if (e.fase === "sem-rede") texto = `${t("Sem internet")}${pend ? " · " + pend : ""}. ${t("Envio quando houver rede.")}`;
+  else if (e.fase === "erro") texto = t("Não foi possível sincronizar: {x}", { x: e.erro });
+  else if (e.quando) texto = t("Sincronizado às {x}", { x: hora(e.quando) }) + (pend ? " · " + pend : "");
+  else texto = pend || t("Sincronização ligada.");
   const filhos = [texto];
   if (e.fase !== "a-sincronizar") {
     const b = el("button", { type: "button", class: "ligacao" }, e.fase === "erro" || e.fase === "sem-rede" ? "Tentar outra vez" : "Sincronizar agora");
@@ -353,7 +354,7 @@ const MODOS = {
           "Apagar a conta apaga-a do servidor, com as equipas de que és dono (para todos os que as partilham).\n" +
             "Os dados guardados neste aparelho ficam cá.\n\nPara confirmar, escreve APAGAR."
         );
-        if (resposta?.trim().toUpperCase() !== "APAGAR") return;
+        if (resposta?.trim().toUpperCase() !== t("APAGAR@confirmar")) return;
         await apagarConta();
         contaApagada();
         dialogo.close();

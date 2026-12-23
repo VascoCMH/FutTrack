@@ -8,6 +8,7 @@ import { nomePosicao, NIVEIS, legendaNiveis } from "./posicoes.js";
 import { nomeMostrado } from "./vista-plantel.js";
 import { LUGARES, lugar as lugarNum } from "./lugares.js";
 import { nivelNaPosicao } from "./campo-onze.js";
+import { t } from "./i18n.js";
 
 // opções:
 //   campo, lista, dica, contagem: elementos onde desenhar
@@ -116,8 +117,8 @@ export function criarEscolhaOnze(opcoes) {
           "data-lugar": String(l.num),
           "--l": `${l.y}%`,
           "--t": `${l.top}%`,
-          title: `${l.num} · ${nomePosicao(l.pos)}${j ? ": " + nomeMostrado(j) : ""}${sel ? ` · ${nomeMostrado(sel)}: ${nivel ? NIVEIS[nivel] : "não joga aqui"}` : ""}`,
-          "aria-label": `${nomePosicao(l.pos)}${j ? ", " + nomeMostrado(j) : ", vazio"}`,
+          title: `${l.num} · ${t(nomePosicao(l.pos))}${j ? ": " + nomeMostrado(j) : ""}${sel ? ` · ${nomeMostrado(sel)}: ${t(nivel ? NIVEIS[nivel] : "não joga aqui")}` : ""}`,
+          "aria-label": `${t(nomePosicao(l.pos))}${j ? ", " + nomeMostrado(j) : ", " + t("vazio")}`,
         },
         ...filhos
       );
@@ -137,8 +138,8 @@ export function criarEscolhaOnze(opcoes) {
       const noCampo = lugarDe(sel.id_jogador);
       const filhos = [
         noCampo
-          ? `${nomeMostrado(sel)}: carrega noutro lugar para o mudar (num lugar ocupado, trocam).`
-          : `${nomeMostrado(sel)}: carrega no lugar do campo onde vai jogar.`,
+          ? t("{x}: carrega noutro lugar para o mudar (num lugar ocupado, trocam).", { x: nomeMostrado(sel) })
+          : t("{x}: carrega no lugar do campo onde vai jogar.", { x: nomeMostrado(sel) }),
       ];
       if (noCampo && podeTirar) {
         const tirar = el("button", { type: "button", class: "btn secundario pequeno" }, textos.tirar);
