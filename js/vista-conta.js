@@ -121,8 +121,8 @@ function mostrarEstadoSync(e) {
   else if (e.quando) texto = `Sincronizado às ${hora(e.quando)}${pend}`;
   else texto = pend ? pend.slice(3) : "Sincronização ligada.";
   const filhos = [texto];
-  if (e.fase === "erro" || e.fase === "sem-rede") {
-    const b = el("button", { type: "button", class: "ligacao" }, "Tentar outra vez");
+  if (e.fase !== "a-sincronizar") {
+    const b = el("button", { type: "button", class: "ligacao" }, e.fase === "erro" || e.fase === "sem-rede" ? "Tentar outra vez" : "Sincronizar agora");
     b.addEventListener("click", () => sincronizar());
     filhos.push(" ", b);
   }

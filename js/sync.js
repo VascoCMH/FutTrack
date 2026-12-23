@@ -471,10 +471,17 @@ export function sincronizar() {
     try {
       do {
         deNovo = false;
-        if (!meta("conta") || !(await sessaoAtual())) return;
+        // (Sem "return" aqui dentro: um pedido feito entretanto — deNovo — não se pode perder.)
+        if (!meta("conta")) continue;
+        const sessao = await Promise.race([sessaoAtual(), new Promise((r) => setTimeout(() => r("demorou"), 15000))]);
+        if (sessao === "demorou") throw new Error("A ligação ao servidor está a demorar. Tenta outra vez.");
+        if (!sessao) {
+          mudar({ fase: "erro", erro: "A sessão terminou. Sai da conta e volta a entrar." });
+          continue;
+        }
         if (!navigator.onLine) {
           mudar({ fase: "sem-rede" });
-          return;
+          continue;
         }
         mudar({ fase: "a-sincronizar" });
         await enviar();
