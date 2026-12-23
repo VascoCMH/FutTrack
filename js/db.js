@@ -5,6 +5,7 @@
 // logotipos e as fotos (tabela `imagens`), por isso uma cópia do ficheiro é uma cópia de tudo.
 
 import { LUGARES, lugarParaPosicao } from "./lugares.js";
+import { assinatura } from "./taticas.js";
 import { lerBaseDados, escreverBaseDados, exportarFicheiro, idbOperacao, STORE_IMAGENS, eApp } from "./armazenamento.js";
 
 const SCHEMA = `
@@ -281,7 +282,40 @@ const MIGRACOES = [
   () => {
     db.run(SYNC_IMAGENS_SCHEMA);
   },
+  // 9: várias táticas. Nos titulares de cada jogo, lugar = com bola, mais lugar_sem_bola e funcao
+  // (nos jogos antigos, lugar_sem_bola fica vazio e conta como igual ao lugar com bola).
+  // taticas_perfil: táticas guardadas com nome, sem jogadores (de quem usa a app, não de uma equipa).
+  () => {
+    for (const [coluna, tipo] of [["lugar_sem_bola", "INTEGER"], ["funcao", "TEXT"]])
+      if (!consultar("PRAGMA table_info(eventos)").some((c) => c.name === coluna)) db.run(`ALTER TABLE eventos ADD COLUMN ${coluna} ${tipo}`);
+    db.run(taticasPerfilSchema());
+  },
 ];
+
+function taticasPerfilSchema() {
+  return `
+CREATE TABLE IF NOT EXISTS taticas_perfil (
+  id_tatica  INTEGER PRIMARY KEY AUTOINCREMENT,
+  uid        TEXT UNIQUE,
+  nome       TEXT NOT NULL CHECK (length(nome) BETWEEN 1 AND 60),
+  linhas     TEXT NOT NULL,   -- JSON: [{ "com": 1-24, "sem": 1-24, "funcao": "..." }]
+  conta      TEXT             -- conta a que pertence (NULL: ainda só neste aparelho)
+);
+CREATE TRIGGER IF NOT EXISTS sync_taticas_perfil_uid AFTER INSERT ON taticas_perfil WHEN NEW.uid IS NULL
+BEGIN UPDATE taticas_perfil SET uid = ${UUID_SQL} WHERE id_tatica = NEW.id_tatica; END;
+CREATE TRIGGER IF NOT EXISTS sync_taticas_perfil_ins AFTER INSERT ON taticas_perfil WHEN (SELECT aplicar FROM sync_controlo) = 0
+BEGIN INSERT INTO sync_fila (tabela, id_local) VALUES ('taticas_perfil', NEW.id_tatica)
+  ON CONFLICT (tabela, id_local) DO UPDATE SET versao = versao + 1; END;
+CREATE TRIGGER IF NOT EXISTS sync_taticas_perfil_upd AFTER UPDATE OF nome, linhas ON taticas_perfil WHEN (SELECT aplicar FROM sync_controlo) = 0
+BEGIN INSERT INTO sync_fila (tabela, id_local) VALUES ('taticas_perfil', NEW.id_tatica)
+  ON CONFLICT (tabela, id_local) DO UPDATE SET versao = versao + 1; END;
+CREATE TRIGGER IF NOT EXISTS sync_taticas_perfil_del AFTER DELETE ON taticas_perfil
+BEGIN
+  DELETE FROM sync_fila WHERE tabela = 'taticas_perfil' AND id_local = OLD.id_tatica;
+  INSERT OR IGNORE INTO sync_apagados (tabela, uid)
+    SELECT 'taticas_perfil', OLD.uid WHERE OLD.uid IS NOT NULL AND OLD.conta IS NOT NULL AND (SELECT aplicar FROM sync_controlo) = 0;
+END;`;
+}
 
 const SYNC_IMAGENS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS sync_imagens (nome TEXT PRIMARY KEY, team_uid TEXT NOT NULL);
@@ -478,11 +512,12 @@ function inserirJogo(jogo) {
 
 function inserirEvento(ev) {
   db.run(
-    `INSERT INTO eventos (id_jogo, tipo, equipa, participante1, participante2, posicao, minuto, minuto_extra, resultado, lugar)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO eventos (id_jogo, tipo, equipa, participante1, participante2, posicao, minuto, minuto_extra, resultado, lugar,
+                          lugar_sem_bola, funcao)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [ev.id_jogo, ev.tipo, ev.equipa ?? null, ev.participante1 ?? null, ev.participante2 ?? null,
      ev.posicao ?? null, ev.minuto ?? null, ev.minuto_extra ?? null, ev.resultado ?? null,
-     ev.lugar ?? null]
+     ev.lugar ?? null, ev.lugar_sem_bola ?? null, ev.funcao ? String(ev.funcao).slice(0, 300) : null]
   );
   return consultar("SELECT last_insert_rowid() AS id")[0].id;
 }
@@ -541,8 +576,19 @@ export async function criarJogoDetalhado(jogo, titulares, suplentes = []) {
     for (const t of titulares) {
       inserirEvento({
         id_jogo: id, tipo: "titular", equipa: "nossa", participante1: t.id_jogador,
-        posicao: t.posicao, lugar: t.lugar ?? null, minuto: 0,
+        posicao: t.posicao, lugar: t.lugar ?? null, lugar_sem_bola: t.lugar_sem_bola ?? t.lugar ?? null,
+        funcao: t.funcao || null, minuto: 0,
       });
+    }
+    // A tática da equipa passa a ser a deste jogo (a predefinida é sempre a última que se mexeu).
+    const comLugar = titulares.filter((t) => t.id_jogador != null && t.lugar != null);
+    if (comLugar.length) {
+      db.run("DELETE FROM tatica WHERE team_id = ?", [jogo.team_id]);
+      for (const t of comLugar)
+        db.run(
+          `INSERT OR IGNORE INTO tatica (team_id, id_jogador, lugar_com_bola, lugar_sem_bola, funcao) VALUES (?, ?, ?, ?, ?)`,
+          [jogo.team_id, t.id_jogador, t.lugar, t.lugar_sem_bola ?? t.lugar, t.funcao ? String(t.funcao).slice(0, 300) : null]
+        );
     }
     for (const id_jogador of suplentes) {
       inserirEvento({ id_jogo: id, tipo: "suplente", equipa: "nossa", participante1: id_jogador, minuto: 0 });
@@ -556,7 +602,7 @@ export async function criarJogoDetalhado(jogo, titulares, suplentes = []) {
 // Onze inicial do último jogo in depth da equipa (para o repetir num jogo novo).
 export function ultimoOnze(team_id) {
   return consultar(
-    `SELECT e.participante1 AS id_jogador, e.posicao, e.lugar
+    `SELECT e.participante1 AS id_jogador, e.posicao, e.lugar, COALESCE(e.lugar_sem_bola, e.lugar) AS lugar_sem_bola, e.funcao
        FROM eventos e
       WHERE e.tipo = 'titular' AND e.participante1 IS NOT NULL AND e.id_jogo = (
         SELECT game_id FROM games WHERE team_id = ? AND modo = 'detalhado'
@@ -793,6 +839,78 @@ export async function guardarTatica(team_id, linhas) {
   await guardar();
 }
 
+// ---------- Várias táticas ----------
+
+// Táticas usadas nos jogos in depth de uma equipa, agrupadas (iguais = mesmos pares com → sem bola).
+// [{ assinatura, linhas: [{ id_jogador, com, sem, funcao }] (do jogo mais recente), jogos: [jogo, ...] }],
+// a usada mais recentemente primeiro.
+export function taticasUsadas(team_id) {
+  const linhas = consultar(
+    `SELECT g.game_id, g.data, g.nome_adversario, g.golos_nossos, g.golos_adversario, g.penaltis_nossos,
+            g.penaltis_adversario, g.estado, g.local, g.competicao,
+            e.participante1 AS id_jogador, e.lugar AS com, COALESCE(e.lugar_sem_bola, e.lugar) AS sem, e.funcao
+       FROM eventos e JOIN games g ON g.game_id = e.id_jogo
+      WHERE g.team_id = ? AND g.modo = 'detalhado' AND e.tipo = 'titular' AND e.equipa = 'nossa' AND e.lugar IS NOT NULL
+      ORDER BY g.data DESC, g.game_id DESC, e.id_evento`,
+    [team_id]
+  );
+  const porJogo = new Map();
+  for (const l of linhas) {
+    if (!porJogo.has(l.game_id)) {
+      const { id_jogador, com, sem, funcao, ...jogo } = l;
+      porJogo.set(l.game_id, { jogo, linhas: [] });
+    }
+    porJogo.get(l.game_id).linhas.push({ id_jogador: l.id_jogador, com: l.com, sem: l.sem, funcao: l.funcao });
+  }
+  const grupos = new Map();
+  for (const { jogo, linhas: ls } of porJogo.values()) {
+    const a = assinatura(ls);
+    if (!grupos.has(a)) grupos.set(a, { assinatura: a, linhas: ls, jogos: [] });
+    grupos.get(a).jogos.push(jogo);
+  }
+  return [...grupos.values()];
+}
+
+// Táticas guardadas com nome: [{ id_tatica, uid, nome, linhas: [{ com, sem, funcao }] }]
+export function listarTaticasPerfil() {
+  return consultar("SELECT id_tatica, uid, nome, linhas FROM taticas_perfil ORDER BY nome COLLATE NOCASE").map((t) => ({
+    ...t,
+    linhas: JSON.parse(t.linhas),
+  }));
+}
+
+// Guarda uma tática com nome. Se já houver uma igual (mesmos pares com → sem), atualiza essa
+// (nome e funções) em vez de criar outra. Devolve o id.
+export async function guardarTaticaPerfil(nome, linhas) {
+  nome = String(nome).trim().slice(0, 60);
+  const limpas = linhas
+    .filter((l) => l.com != null)
+    .slice(0, 11)
+    .map((l) => ({ com: l.com, sem: l.sem ?? l.com, funcao: l.funcao?.trim() ? l.funcao.trim().slice(0, 300) : null }));
+  const igual = listarTaticasPerfil().find((t) => assinatura(t.linhas) === assinatura(limpas));
+  let id;
+  if (igual) {
+    db.run("UPDATE taticas_perfil SET nome = ?, linhas = ? WHERE id_tatica = ?", [nome, JSON.stringify(limpas), igual.id_tatica]);
+    id = igual.id_tatica;
+  } else {
+    const conta = consultar("SELECT valor FROM sync_meta WHERE chave = 'conta'")[0]?.valor ?? null;
+    db.run("INSERT INTO taticas_perfil (nome, linhas, conta) VALUES (?, ?, ?)", [nome, JSON.stringify(limpas), conta]);
+    id = consultar("SELECT last_insert_rowid() AS id")[0].id;
+  }
+  await guardar();
+  return id;
+}
+
+export async function renomearTaticaPerfil(id_tatica, nome) {
+  db.run("UPDATE taticas_perfil SET nome = ? WHERE id_tatica = ?", [String(nome).trim().slice(0, 60), id_tatica]);
+  await guardar();
+}
+
+export async function apagarTaticaPerfil(id_tatica) {
+  db.run("DELETE FROM taticas_perfil WHERE id_tatica = ?", [id_tatica]);
+  await guardar();
+}
+
 // ---------- Quadro tático ----------
 
 export function obterQuadro(team_id) {
@@ -921,6 +1039,7 @@ function reporSincronizacao() {
             SELECT '${t}', ${pk} FROM ${t} x WHERE ${equipa} IN (SELECT team_id FROM equipas WHERE nuvem = 1)`);
   }
   db.run(`INSERT OR IGNORE INTO sync_fila (tabela, id_local) SELECT 'tatica', team_id FROM equipas WHERE nuvem = 1`);
+  db.run(`INSERT OR IGNORE INTO sync_fila (tabela, id_local) SELECT 'taticas_perfil', id_tatica FROM taticas_perfil`);
   db.run(`INSERT OR IGNORE INTO sync_fila (tabela, id_local) SELECT 'quadro', team_id FROM quadros_taticos
           WHERE team_id IN (SELECT team_id FROM equipas WHERE nuvem = 1)`);
 }

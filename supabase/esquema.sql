@@ -142,6 +142,9 @@ create table if not exists public.eventos (
   foreign key (participante1, team_id) references public.jogadores (id, team_id) on delete set null (participante1),
   foreign key (participante2, team_id) references public.jogadores (id, team_id) on delete set null (participante2)
 );
+-- Nos titulares: lugar = lugar com bola; lugar_sem_bola e funcao completam a tática usada no jogo.
+alter table public.eventos add column if not exists lugar_sem_bola integer check (lugar_sem_bola between 1 and 24);
+alter table public.eventos add column if not exists funcao text check (funcao is null or length(funcao) <= 300);
 create index if not exists idx_eventos_sync on public.eventos (team_id, atualizado_em);
 create index if not exists idx_eventos_jogo on public.eventos (id_jogo);
 
@@ -160,6 +163,20 @@ create table if not exists public.quadros_taticos (
   atualizado_em   timestamptz not null default now(),
   atualizado_por  uuid
 );
+
+-- Táticas guardadas com nome: são de cada pessoa (não de uma equipa) e não têm jogadores.
+-- linhas: até 11 lugares [{ "com": 1-24, "sem": 1-24, "funcao": texto }].
+create table if not exists public.taticas_perfil (
+  id              uuid primary key,
+  user_id         uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  nome            text not null check (length(nome) between 1 and 60),
+  linhas          jsonb not null default '[]'::jsonb
+                    check (jsonb_typeof(linhas) = 'array' and jsonb_array_length(linhas) <= 11),
+  atualizado_em   timestamptz not null default now(),
+  atualizado_por  uuid,
+  apagado         boolean not null default false
+);
+create index if not exists idx_taticas_perfil_sync on public.taticas_perfil (user_id, atualizado_em);
 
 -- ---------- Funções de acesso ----------
 
@@ -192,7 +209,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['equipas', 'jogadores', 'jogos', 'eventos', 'taticas', 'quadros_taticos'] loop
+  foreach t in array array['equipas', 'jogadores', 'jogos', 'eventos', 'taticas', 'quadros_taticos', 'taticas_perfil'] loop
     execute format('drop trigger if exists marcar_alteracao on public.%I', t);
     execute format('create trigger marcar_alteracao before insert or update on public.%I
                     for each row execute function public.marcar_alteracao()', t);
@@ -257,13 +274,14 @@ alter table public.jogos           enable row level security;
 alter table public.eventos         enable row level security;
 alter table public.taticas         enable row level security;
 alter table public.quadros_taticos enable row level security;
+alter table public.taticas_perfil  enable row level security;
 
 -- Recriar as regras do zero (para o ficheiro poder correr outra vez).
 do $$
 declare p record;
 begin
   for p in select policyname, tablename from pg_policies where schemaname = 'public'
-           and tablename in ('perfis', 'equipas', 'membros', 'convites', 'jogadores', 'jogos', 'eventos', 'taticas', 'quadros_taticos')
+           and tablename in ('perfis', 'equipas', 'membros', 'convites', 'jogadores', 'jogos', 'eventos', 'taticas', 'quadros_taticos', 'taticas_perfil')
   loop
     execute format('drop policy %I on public.%I', p.policyname, p.tablename);
   end loop;
@@ -309,6 +327,10 @@ begin
     execute format('create policy "apagar" on public.%I for delete to authenticated using (public.pode_editar(team_id))', t);
   end loop;
 end $$;
+
+-- Táticas guardadas: cada pessoa só vê e mexe nas suas.
+create policy "as minhas taticas" on public.taticas_perfil for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- Ninguém sem conta mexe em nada.
 -- (Não depende da opção "Grant API access to new tables automatically" do Supabase: as permissões dão-se aqui.)

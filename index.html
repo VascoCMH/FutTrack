@@ -105,12 +105,17 @@
     <main id="secao-plano" class="conteudo-plano" hidden>
       <div class="barra-plano">
         <h2>Tática <span id="contagem-plano" class="contagem"></span></h2>
+        <span id="nome-tatica-plano" class="nome-tatica-plano"></span>
         <nav class="abas-plano" role="tablist" aria-label="Fases da tática">
           <button type="button" role="tab" class="aba-plano" data-fase="com">Com bola</button>
           <button type="button" role="tab" class="aba-plano" data-fase="sem">Sem bola</button>
         </nav>
         <p id="plano-dica" class="dica-plano" role="status"></p>
-        <button id="btn-plano-limpar" type="button" class="btn secundario pequeno">Limpar tática</button>
+        <div class="botoes-plano">
+          <button id="btn-plano-guardar" type="button" class="btn secundario pequeno">Guardar tática</button>
+          <button id="btn-plano-taticas" type="button" class="btn secundario pequeno">Táticas</button>
+          <button id="btn-plano-limpar" type="button" class="btn secundario pequeno">Limpar</button>
+        </div>
       </div>
       <div id="corpo-plano" class="corpo-plano">
         <div class="campos-plano">
@@ -129,6 +134,30 @@
         </aside>
       </div>
     </main>
+
+    <dialog id="dialogo-guardar-tatica" class="dialogo">
+      <form method="dialog" id="form-guardar-tatica">
+        <h2>Guardar tática</h2>
+        <p class="nota">Fica nas tuas táticas, para usares em qualquer equipa: os lugares com e sem bola e as funções. Os jogadores não ficam.</p>
+        <label class="campo"><span>Nome</span><input id="nome-guardar-tatica" maxlength="60" required autocomplete="off" placeholder="Ex.: 4-3-3 pressão alta"></label>
+        <p id="aviso-guardar-tatica" class="nota" hidden></p>
+        <div class="acoes">
+          <button type="button" id="btn-cancelar-guardar-tatica" class="btn secundario">Cancelar</button>
+          <button type="submit" class="btn primario">Guardar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dialogo-taticas" class="dialogo largo">
+      <form method="dialog" class="form-taticas">
+        <h2>Táticas</h2>
+        <h3 class="titulo-lista-taticas">As minhas táticas</h3>
+        <ul id="lista-taticas-perfil" class="lista-taticas"></ul>
+        <h3 class="titulo-lista-taticas">Usadas nos jogos desta equipa</h3>
+        <ul id="lista-taticas-usadas" class="lista-taticas"></ul>
+        <div class="acoes"><button type="submit" class="btn primario">Fechar</button></div>
+      </form>
+    </dialog>
 
     <dialog id="dialogo-funcao" class="dialogo">
       <form method="dialog" class="form-funcao">
@@ -271,7 +300,14 @@
 
       <div id="grelha-jogo" class="grelha-jogo">
         <section id="painel-onze" class="painel painel-onze" data-aba="onze">
-          <div class="painel-titulo"><h2 id="titulo-onze">Em campo</h2></div>
+          <div class="painel-titulo titulo-onze-jogo">
+            <h2 id="titulo-onze">Em campo</h2>
+            <nav class="abas-plano abas-onze-jogo" role="tablist" aria-label="Fases da tática">
+              <button type="button" role="tab" class="aba-plano ativa" data-fase-jogo="com" aria-selected="true">Com bola</button>
+              <button type="button" role="tab" class="aba-plano" data-fase-jogo="sem" aria-selected="false">Sem bola</button>
+            </nav>
+          </div>
+          <p id="nome-tatica-jogo" class="nome-tatica-jogo"></p>
           <div id="em-campo" class="em-campo"></div>
           <div id="bloco-banco">
             <span class="rotulo">Suplentes</span>
@@ -498,17 +534,30 @@
         <div id="passo-onze" hidden>
           <div class="barra-onze">
             <span id="contagem-onze" class="contagem-onze"></span>
+            <nav class="abas-plano abas-onze" role="tablist" aria-label="Fases da tática">
+              <button type="button" role="tab" class="aba-plano ativa" data-fase-onze="com" aria-selected="true">Com bola</button>
+              <button type="button" role="tab" class="aba-plano" data-fase-onze="sem" aria-selected="false">Sem bola</button>
+            </nav>
+            <span id="nome-tatica-onze" class="nome-tatica-plano"></span>
             <div class="botoes-onze">
+              <select id="sel-tatica-onze" class="sel-tatica-onze" aria-label="Usar uma tática guardada"></select>
               <button type="button" id="btn-onze-tatica" class="btn secundario pequeno">Usar a tática</button>
               <button type="button" id="btn-onze-ultimo" class="btn secundario pequeno">Repetir o último onze</button>
               <button type="button" id="btn-onze-limpar" class="btn secundario pequeno">Limpar</button>
             </div>
           </div>
-          <div class="onze-grelha">
+          <div class="onze-grelha" id="grelha-onze-com">
             <div id="campo-escolha" class="campo-escolha"></div>
             <div class="coluna-escolha">
               <p id="dica-onze" class="nota dica-onze"></p>
               <ul id="lista-escolha" class="lista-escolha"></ul>
+            </div>
+          </div>
+          <div class="onze-grelha" id="grelha-onze-sem" hidden>
+            <div id="campo-escolha-sem" class="campo-escolha"></div>
+            <div class="coluna-escolha">
+              <p id="dica-onze-sem" class="nota dica-onze"></p>
+              <ul id="lista-escolha-sem" class="lista-escolha"></ul>
             </div>
           </div>
         </div>

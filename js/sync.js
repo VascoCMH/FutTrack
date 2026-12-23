@@ -43,6 +43,7 @@ function contarPendentes() {
     return (
       um(`SELECT COUNT(*) AS n FROM sync_fila f WHERE ${equipaDaFila("f")} IN (SELECT team_id FROM equipas WHERE nuvem = 1)`).n +
       um("SELECT COUNT(*) AS n FROM sync_apagados").n +
+      um("SELECT COUNT(*) AS n FROM sync_fila WHERE tabela = 'taticas_perfil'").n +
       um(`SELECT COUNT(*) AS n FROM (${IMAGENS_POR_ENVIAR})`).n
     );
   } catch {
@@ -76,9 +77,12 @@ export function contaEntrou(userId) {
       bd.executar("DELETE FROM sync_apagados");
       bd.executar("DELETE FROM sync_cursor");
       bd.executar("DELETE FROM sync_imagens_apagar");
+      bd.executar("DELETE FROM taticas_perfil WHERE conta IS NOT NULL");
       limparImagens();
     });
   }
+  // As táticas guardadas só neste aparelho passam para a conta.
+  bd.executar("INSERT OR IGNORE INTO sync_fila (tabela, id_local) SELECT 'taticas_perfil', id_tatica FROM taticas_perfil WHERE conta IS NULL");
   definirMeta("conta", userId);
   definirMeta("ultima_conta", userId);
   bd.guardar();
@@ -94,6 +98,7 @@ export function contaSaiu() {
 export function contaApagada() {
   bd.transacao(() => {
     bd.executar("UPDATE equipas SET nuvem = 0, na_nuvem = 0, papel = NULL");
+    bd.executar("UPDATE taticas_perfil SET conta = NULL");
     bd.executar("DELETE FROM sync_fila");
     bd.executar("DELETE FROM sync_apagados");
     bd.executar("DELETE FROM sync_cursor");
@@ -138,7 +143,7 @@ const COLUNAS_JOGO = [
   "golos_nossos", "golos_adversario", "expulsos_nossos", "expulsos_adversario", "penaltis_nossos", "penaltis_adversario",
   "modo", "estado", "duracao_parte",
 ];
-const COLUNAS_EVENTO = ["tipo", "equipa", "posicao", "minuto", "minuto_extra", "resultado", "lugar"];
+const COLUNAS_EVENTO = ["tipo", "equipa", "posicao", "minuto", "minuto_extra", "resultado", "lugar", "lugar_sem_bola", "funcao"];
 
 const lerJson = (t) => {
   if (t == null) return null;
@@ -223,7 +228,7 @@ function paraServidor(tabela, id) {
 
 // ---------- Enviar ----------
 
-const NO_SERVIDOR = { equipas: "equipas", jogadores: "jogadores", games: "jogos", eventos: "eventos", tatica: "taticas", quadro: "quadros_taticos" };
+const NO_SERVIDOR = { taticas_perfil: "taticas_perfil", equipas: "equipas", jogadores: "jogadores", games: "jogos", eventos: "eventos", tatica: "taticas", quadro: "quadros_taticos" };
 const ORDEM = ["equipas", "jogadores", "games", "eventos", "tatica", "quadro"];
 
 async function enviar() {
@@ -252,8 +257,9 @@ async function enviar() {
     // servidor) e antes dos jogadores, para estarem lá quando outro aparelho receber quem as usa.
     if (tabela === "equipas") await enviarImagens();
   }
+  await enviarTaticasPerfil();
   // Apagados: marcados no servidor (as linhas que nunca lá estiveram são ignoradas).
-  for (const tabela of ["eventos", "games", "jogadores", "equipas"]) {
+  for (const tabela of ["taticas_perfil", "eventos", "games", "jogadores", "equipas"]) {
     const uids = bd.consultar("SELECT uid FROM sync_apagados WHERE tabela = ?", [tabela]).map((l) => l.uid);
     for (let i = 0; i < uids.length; i += LOTE) {
       const parte = uids.slice(i, i + LOTE);
@@ -262,7 +268,8 @@ async function enviar() {
         for (const uid of parte) {
           const { data, error } = await sb().from("equipas").update({ apagado: true }).eq("id", uid).select("id");
           if (error && !/dono/i.test(error.message)) throw error;
-          if (!error && data?.length) await apagarPasta(uid); // era o dono: as imagens da equipa vão também
+          // Era o dono: as imagens da equipa vão também. Se falhar, ficam lá (não pode travar a sincronização).
+          if (!error && data?.length) await apagarPasta(uid).catch((e) => console.warn("Imagens da equipa apagada:", e));
         }
       } else {
         const { error } = await sb().from(NO_SERVIDOR[tabela]).update({ apagado: true }).in("id", parte);
@@ -274,6 +281,58 @@ async function enviar() {
       await bd.guardar();
     }
   }
+}
+
+// Táticas guardadas com nome (são da conta, não de uma equipa).
+async function enviarTaticasPerfil() {
+  const eu = (await sessaoAtual())?.user?.id;
+  if (!eu) return;
+  const fila = bd.consultar(
+    `SELECT f.id_local, f.versao, t.uid, t.nome, t.linhas FROM sync_fila f JOIN taticas_perfil t ON t.id_tatica = f.id_local
+      WHERE f.tabela = 'taticas_perfil' AND (t.conta IS NULL OR t.conta = ?)`,
+    [eu]
+  );
+  for (let i = 0; i < fila.length; i += LOTE) {
+    const parte = fila.slice(i, i + LOTE);
+    const { error } = await sb()
+      .from("taticas_perfil")
+      .upsert(parte.map((t) => ({ id: t.uid, nome: t.nome, linhas: lerJson(t.linhas) || [], apagado: false })), { onConflict: "id", defaultToNull: false });
+    if (error) throw error;
+    bd.aplicar(() => {
+      for (const f of parte) {
+        bd.executar("DELETE FROM sync_fila WHERE tabela = 'taticas_perfil' AND id_local = ? AND versao = ?", [f.id_local, f.versao]);
+        bd.executar("UPDATE taticas_perfil SET conta = ? WHERE id_tatica = ?", [eu, f.id_local]);
+      }
+    });
+    await bd.guardar();
+  }
+}
+
+async function receberTaticasPerfil(eu) {
+  const chave = `perfil:${eu}`;
+  const cursor = um("SELECT cursor FROM sync_cursor WHERE team_uid = ?", [chave])?.cursor;
+  const desde = cursor ? new Date(new Date(cursor).getTime() - MARGEM_MS).toISOString() : "1970-01-01T00:00:00Z";
+  const linhas = await lerTudo(() => sb().from("taticas_perfil").select("*").eq("user_id", eu).gte("atualizado_em", desde).order("atualizado_em"));
+  let mudou = false;
+  let maior = cursor || "1970-01-01T00:00:00Z";
+  bd.aplicar(() => {
+    for (const t of linhas) {
+      if (t.atualizado_em > maior) maior = t.atualizado_em;
+      const local = um("SELECT id_tatica, nome, linhas FROM taticas_perfil WHERE uid = ?", [t.id]);
+      if (t.apagado) {
+        if (local) bd.executar("DELETE FROM taticas_perfil WHERE id_tatica = ?", [local.id_tatica]);
+        mudou ||= !!local;
+        continue;
+      }
+      if (local && sujo("taticas_perfil", local.id_tatica)) continue;
+      if (local && local.nome === t.nome && estavel(lerJson(local.linhas)) === estavel(t.linhas)) continue;
+      if (local) bd.executar("UPDATE taticas_perfil SET nome = ?, linhas = ?, conta = ? WHERE id_tatica = ?", [t.nome, JSON.stringify(t.linhas), eu, local.id_tatica]);
+      else bd.executar("INSERT INTO taticas_perfil (uid, nome, linhas, conta) VALUES (?, ?, ?, ?)", [t.id, t.nome, JSON.stringify(t.linhas), eu]);
+      mudou = true;
+    }
+    bd.executar("INSERT INTO sync_cursor (team_uid, cursor) VALUES (?, ?) ON CONFLICT (team_uid) DO UPDATE SET cursor = excluded.cursor", [chave, maior]);
+  });
+  return mudou;
 }
 
 // ---------- Receber ----------
@@ -382,6 +441,7 @@ async function receber() {
       bd.executar("INSERT INTO sync_cursor (team_uid, cursor) VALUES (?, ?) ON CONFLICT (team_uid) DO UPDATE SET cursor = excluded.cursor", [e.id, maior]);
     });
   }
+  mudou = (await receberTaticasPerfil(eu)) || mudou;
   mudou = (await receberImagens()) || mudou;
   await bd.guardar();
   return mudou;

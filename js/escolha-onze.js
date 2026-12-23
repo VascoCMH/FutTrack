@@ -17,6 +17,7 @@ import { nivelNaPosicao } from "./campo-onze.js";
 //   textos: { contagem(n, max), cheio, tirar, nenhum, vazio }
 //   etiqueta(jogador): texto extra no botão da lista (ex.: "sem lugar")
 //   aoMudar(ocupados): chamado depois de cada alteração
+//   podeTirar: se aparece o botão para tirar um jogador do campo (por omissão: sim)
 export function criarEscolhaOnze(opcoes) {
   const {
     campo, lista, dica, contagem,
@@ -24,6 +25,7 @@ export function criarEscolhaOnze(opcoes) {
     max = 11,
     podeEntrar = null,
     etiqueta = null,
+    podeTirar = true,
     aoMudar = () => {},
   } = opcoes;
   const textos = {
@@ -138,7 +140,7 @@ export function criarEscolhaOnze(opcoes) {
           ? `${nomeMostrado(sel)}: carrega noutro lugar para o mudar (num lugar ocupado, trocam).`
           : `${nomeMostrado(sel)}: carrega no lugar do campo onde vai jogar.`,
       ];
-      if (noCampo) {
+      if (noCampo && podeTirar) {
         const tirar = el("button", { type: "button", class: "btn secundario pequeno" }, textos.tirar);
         tirar.addEventListener("click", () => {
           ocupados.delete(noCampo);
