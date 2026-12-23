@@ -6,7 +6,7 @@ App offline para guardar estatísticas de futebol. Os dados ficam numa base de d
 - **App de Android** (Capacitor): os dados ficam na app. Usa "Guardar uma cópia" para os guardar no Drive, por exemplo.
 - **No browser** (PWA): os dados ficam no IndexedDB do browser.
 
-A sincronização na nuvem e a partilha entre treinadores (com conta) estão a ser feitas por fases; a base de dados está em [`supabase/`](supabase/LEIA-ME.md).
+Conta (opcional): na página inicial, "A tua conta" permite criar conta, entrar, recuperar a palavra-passe e apagar a conta (Supabase). A sincronização na nuvem e a partilha entre treinadores estão a ser feitas por fases; a base de dados está em [`supabase/`](supabase/LEIA-ME.md).
 
 Em todas, a página inicial tem "Guardar uma cópia" e "Abrir uma cópia…". Uma cópia é um ficheiro `.sqlite` com tudo (equipas, jogadores, jogos, tática e imagens), e serve também para passar os dados de um aparelho para outro.
 
@@ -181,6 +181,9 @@ As imagens (logotipos e fotos) ficam na tabela `imagens`, dentro do ficheiro SQL
 - `js/util.js`: funções partilhadas
 - `sw.js`: service worker (funcionamento offline, só no browser). Aumenta `VERSAO` sempre que mudares ficheiros.
 - `js/armazenamento.js`: onde a base de dados é gravada (ficheiro no Windows e no Android, IndexedDB no browser)
+- `js/nuvem.js`: ligação ao Supabase (URL e chave pública do projeto, conta, mensagens de erro em português)
+- `js/vista-conta.js`: secção "A tua conta" e a janela de entrar, criar conta, confirmar o email, recuperar a palavra-passe e gerir a conta
+- `vendor/supabase.js`: biblioteca oficial do Supabase (supabase-js)
 - `js/vista-dados.js`: "Os teus dados" na página inicial (guardar e abrir cópias)
 - `src-tauri/`: app de Windows (Tauri); `capabilities/default.json` diz que pastas a app pode usar
 - `capacitor.config.json`, `nativo/`: app de Android (Capacitor); a pasta `android/` é gerada por `nativo/preparar-android.sh`
