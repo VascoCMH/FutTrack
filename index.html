@@ -66,6 +66,7 @@
         <a id="sep-plantel" class="separador">Plantel</a>
         <a id="sep-plano" class="separador">Tática</a>
         <a id="sep-tatica" class="separador">Tactics board</a>
+        <a id="sep-estatisticas" class="separador">Estatísticas</a>
       </nav>
     </header>
 
@@ -178,6 +179,15 @@
         </div>
       </form>
     </dialog>
+
+    <main id="secao-estatisticas" class="conteudo-estatisticas" hidden>
+      <nav class="menu-estatisticas" aria-label="Estatísticas">
+        <button type="button" class="item-menu-est" data-vista-est="resumo">Resumo</button>
+        <button type="button" class="item-menu-est" data-vista-est="taticas">Táticas</button>
+        <button type="button" class="item-menu-est" data-vista-est="plantel">Plantel</button>
+      </nav>
+      <div id="corpo-estatisticas" class="corpo-estatisticas"></div>
+    </main>
 
     <main id="secao-tatica" class="conteudo-tatica" hidden>
       <div class="barra-tatica">
