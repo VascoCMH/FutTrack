@@ -11,7 +11,7 @@ const vistaEquipas = document.getElementById("vista-equipas");
 const vistaEquipa = document.getElementById("vista-equipa");
 const vistaJogo = document.getElementById("vista-jogo");
 
-async function navegar() {
+async function navegar(manterScroll = false) {
   const m = location.hash.match(/^#\/equipa\/(\d+)(?:\/(plantel|tatica|quadro))?$/);
   const mJogo = location.hash.match(/^#\/jogo\/(\d+)$/);
   if (!mJogo) sairJogo();
@@ -27,8 +27,15 @@ async function navegar() {
     document.title = "FutTrack";
     await mostrarEquipas();
   }
-  window.scrollTo(0, 0);
+  if (!manterScroll) window.scrollTo(0, 0);
 }
+
+// Chegaram alterações de outro aparelho: redesenha o ecrã atual (se não estiver uma janela aberta).
+window.addEventListener("futtrack:dados-remotos", () => {
+  if (document.querySelector("dialog[open]") || document.body.classList.contains("a-arrastar")) return;
+  const y = window.scrollY;
+  navegar(true).then(() => window.scrollTo(0, y));
+});
 
 (async () => {
   try {
@@ -36,7 +43,7 @@ async function navegar() {
     await iniciarDados();
     // A conta é opcional: se falhar (ex.: sem internet), a app funciona na mesma.
     iniciarConta().catch((e) => console.warn("Conta:", e));
-    window.addEventListener("hashchange", navegar);
+    window.addEventListener("hashchange", () => navegar());
     await navegar();
   } catch (err) {
     console.error(err);

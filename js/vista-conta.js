@@ -18,6 +18,7 @@ import {
   mensagemErro,
   tratarRegressoDoEmail,
 } from "./nuvem.js";
+import { iniciarSync, sincronizar, estadoSync, aoMudarSync, contaEntrou, contaSaiu, contaApagada, equipasSoNoAparelho, juntarEquipasAConta } from "./sync.js";
 
 const MIN_PALAVRA_PASSE = 8;
 
@@ -41,6 +42,29 @@ function desenharSeccao(aviso = null) {
     const inicial = (perfil.nome || perfil.email || "?").trim().charAt(0).toUpperCase();
     const gerir = el("button", { type: "button", class: "btn secundario pequeno" }, "A minha conta");
     gerir.addEventListener("click", () => abrir("gerir"));
+    const soAqui = equipasSoNoAparelho();
+    const juntar = soAqui.length
+      ? el(
+          "div",
+          { class: "juntar-conta" },
+          el(
+            "p",
+            {},
+            soAqui.length === 1
+              ? `A equipa "${soAqui[0].nome_equipa}" está só neste aparelho.`
+              : `${soAqui.length} equipas estão só neste aparelho (${soAqui.map((e) => e.nome_equipa).join(", ")}).`
+          ),
+          (() => {
+            const b = el("button", { type: "button", class: "btn primario pequeno" }, soAqui.length === 1 ? "Juntar à conta" : "Juntar todas à conta");
+            b.addEventListener("click", async () => {
+              b.disabled = true;
+              await juntarEquipasAConta(soAqui.map((e) => e.team_id));
+              desenharSeccao({ texto: "A enviar as equipas para a tua conta…" });
+            });
+            return b;
+          })()
+        )
+      : null;
     seccao.replaceChildren(
       el("div", { class: "avatar-conta", "aria-hidden": "true" }, inicial),
       el(
@@ -48,11 +72,11 @@ function desenharSeccao(aviso = null) {
         { class: "texto-dados" },
         el("h2", {}, "A tua conta"),
         el("p", {}, el("strong", {}, perfil.nome || "Sem nome"), ` · ${perfil.email}`),
-        el("p", { class: "nota-conta" }, "A sincronização entre aparelhos e a partilha com outros treinadores chegam nas próximas atualizações.")
+        estadoSyncEl
       ),
-      el("div", { class: "acoes-dados" }, gerir),
-      msg
+      ...[el("div", { class: "acoes-dados" }, gerir), juntar, msg].filter(Boolean)
     );
+    mostrarEstadoSync(estadoSync());
   } else {
     const btnEntrar = el("button", { type: "button", class: "btn primario pequeno" }, "Entrar");
     const btnCriar = el("button", { type: "button", class: "btn secundario pequeno" }, "Criar conta");
@@ -63,7 +87,7 @@ function desenharSeccao(aviso = null) {
         "div",
         { class: "texto-dados" },
         el("h2", {}, "A tua conta"),
-        el("p", {}, "Opcional. Com uma conta vais poder ter as equipas em todos os teus aparelhos e partilhá-las com outros treinadores. Sem conta, tudo continua a funcionar como agora.")
+        el("p", {}, "Opcional. Com uma conta, as tuas equipas ficam em todos os teus aparelhos (e, em breve, podes partilhá-las com outros treinadores). Sem conta, tudo continua a funcionar só neste aparelho.")
       ),
       el("div", { class: "acoes-dados" }, btnEntrar, btnCriar),
       msg
@@ -81,6 +105,30 @@ async function atualizarPerfil(aviso) {
   }
   desenharSeccao(aviso);
 }
+
+// ---------- Estado da sincronização ----------
+
+const estadoSyncEl = el("p", { class: "estado-sync", role: "status" });
+const hora = (d) => d.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
+
+function mostrarEstadoSync(e) {
+  const pend = e.pendentes ? ` · ${e.pendentes} ${e.pendentes === 1 ? "alteração" : "alterações"} por enviar` : "";
+  let texto;
+  estadoSyncEl.className = `estado-sync ${e.fase}`;
+  if (e.fase === "a-sincronizar") texto = "A sincronizar…";
+  else if (e.fase === "sem-rede") texto = `Sem internet${pend || ""}. Envio quando houver rede.`;
+  else if (e.fase === "erro") texto = `Não foi possível sincronizar: ${e.erro}`;
+  else if (e.quando) texto = `Sincronizado às ${hora(e.quando)}${pend}`;
+  else texto = pend ? pend.slice(3) : "Sincronização ligada.";
+  const filhos = [texto];
+  if (e.fase === "erro" || e.fase === "sem-rede") {
+    const b = el("button", { type: "button", class: "ligacao" }, "Tentar outra vez");
+    b.addEventListener("click", () => sincronizar());
+    filhos.push(" ", b);
+  }
+  estadoSyncEl.replaceChildren(...filhos);
+}
+aoMudarSync(mostrarEstadoSync);
 
 // ---------- Janela ----------
 
@@ -293,6 +341,7 @@ const MODOS = {
     btnSair.addEventListener("click", () =>
       ocupado(async () => {
         await sair();
+        contaSaiu();
         dialogo.close();
         await atualizarPerfil({ texto: "Saíste da conta. Os dados deste aparelho continuam cá." });
       })
@@ -306,6 +355,7 @@ const MODOS = {
         );
         if (resposta?.trim().toUpperCase() !== "APAGAR") return;
         await apagarConta();
+        contaApagada();
         dialogo.close();
         await atualizarPerfil({ texto: "A tua conta foi apagada." });
       })
@@ -343,10 +393,18 @@ export async function iniciarConta() {
     seccao.hidden = true;
     return;
   }
-  aoMudarSessao((evento) => {
+  iniciarSync();
+  aoMudarSessao((evento, sessao) => {
     if (evento === "PASSWORD_RECOVERY") abrir("nova");
-    else if (evento === "SIGNED_OUT" || evento === "SIGNED_IN") atualizarPerfil();
+    if (evento === "SIGNED_IN" && sessao?.user) {
+      contaEntrou(sessao.user.id);
+      sincronizar();
+    }
+    if (evento === "SIGNED_OUT") contaSaiu();
+    if (evento === "SIGNED_OUT" || evento === "SIGNED_IN") atualizarPerfil();
   });
+  // Equipas juntadas ou recebidas: a secção muda (ex.: deixa de haver equipas só no aparelho).
+  window.addEventListener("futtrack:dados-remotos", () => perfil && desenharSeccao());
   let aviso = null;
   try {
     const r = await tratarRegressoDoEmail();
@@ -357,4 +415,9 @@ export async function iniciarConta() {
     console.warn(e);
   }
   await atualizarPerfil(aviso);
+  const s = await sessaoAtual();
+  if (s?.user) {
+    contaEntrou(s.user.id);
+    sincronizar();
+  }
 }

@@ -278,7 +278,9 @@ create policy "mudar o meu perfil" on public.perfis for update to authenticated
   using (id = auth.uid()) with check (id = auth.uid());
 
 -- Equipas
-create policy "ver equipas" on public.equipas for select to authenticated using (public.pode_ver(id));
+-- (O dono também, mesmo antes de estar em membros: num upsert, a linha nova tem de ser visível.)
+create policy "ver equipas" on public.equipas for select to authenticated
+  using (public.pode_ver(id) or dono = auth.uid());
 create policy "criar equipas" on public.equipas for insert to authenticated with check (dono = auth.uid());
 create policy "editar equipas" on public.equipas for update to authenticated
   using (public.pode_editar(id)) with check (public.pode_editar(id));

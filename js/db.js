@@ -75,8 +75,10 @@ CREATE TABLE IF NOT EXISTS quadros_taticos (
 let SQL = null;
 let db = null;
 
-async function guardar() {
+// Grava o ficheiro e avisa a sincronização (sync.js) de que há alterações.
+async function guardar({ silencioso = false } = {}) {
   await escreverBaseDados(db.export());
+  if (!silencioso) window.dispatchEvent(new Event("futtrack:guardado"));
 }
 
 export async function iniciarBaseDados() {
@@ -257,7 +259,85 @@ const MIGRACOES = [
       dados BLOB NOT NULL
     )`);
   },
+  // 7: sincronização com a nuvem (ver sync.js). Cada linha ganha um id global (uid, UUID) e
+  // triggers registam o que mudou (sync_fila) e o que foi apagado (sync_apagados).
+  () => {
+    const acrescentar = (t, coluna, tipo) => {
+      const tem = consultar(`PRAGMA table_info(${t})`).some((c) => c.name === coluna);
+      if (!tem) db.run(`ALTER TABLE ${t} ADD COLUMN ${coluna} ${tipo}`);
+    };
+    for (const t of ["equipas", "jogadores", "games", "eventos"]) {
+      acrescentar(t, "uid", "TEXT");
+      db.run(`UPDATE ${t} SET uid = ${UUID_SQL} WHERE uid IS NULL`);
+      db.run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_${t}_uid ON ${t} (uid)`);
+    }
+    acrescentar("equipas", "nuvem", "INTEGER NOT NULL DEFAULT 0"); // 1 = sincroniza com a conta
+    acrescentar("equipas", "na_nuvem", "INTEGER NOT NULL DEFAULT 0"); // 1 = já existe no servidor
+    acrescentar("equipas", "papel", "TEXT"); // dono, treinador ou leitor (equipas da nuvem)
+    db.run(SYNC_SCHEMA);
+  },
 ];
+
+// UUID v4 aleatório, em SQL.
+const UUID_SQL = `(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' ||
+  substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) ||
+  substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))`;
+
+// Tabelas e triggers da sincronização. Os triggers não fazem nada enquanto sync_controlo.aplicar = 1
+// (quando é a própria sincronização a escrever o que veio do servidor).
+const SYNC_TABELAS = { equipas: "team_id", jogadores: "id_jogador", games: "game_id", eventos: "id_evento" };
+const SYNC_SCHEMA = `
+CREATE TABLE IF NOT EXISTS sync_meta (chave TEXT PRIMARY KEY, valor TEXT);
+CREATE TABLE IF NOT EXISTS sync_controlo (aplicar INTEGER NOT NULL);
+INSERT INTO sync_controlo (aplicar) SELECT 0 WHERE NOT EXISTS (SELECT 1 FROM sync_controlo);
+-- Linhas por enviar: tabela ('equipas', 'jogadores', 'games', 'eventos', 'tatica', 'quadro') e id local.
+-- versao sobe a cada alteração, para não se perder uma alteração feita durante um envio.
+CREATE TABLE IF NOT EXISTS sync_fila (tabela TEXT NOT NULL, id_local INTEGER NOT NULL, versao INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (tabela, id_local));
+CREATE TABLE IF NOT EXISTS sync_apagados (tabela TEXT NOT NULL, uid TEXT NOT NULL, PRIMARY KEY (tabela, uid));
+-- Até onde já se recebeu do servidor, por equipa (o maior atualizado_em visto).
+CREATE TABLE IF NOT EXISTS sync_cursor (team_uid TEXT PRIMARY KEY, cursor TEXT NOT NULL);
+${Object.entries(SYNC_TABELAS)
+  .map(
+    ([t, pk]) => `
+CREATE TRIGGER IF NOT EXISTS sync_${t}_uid AFTER INSERT ON ${t} WHEN NEW.uid IS NULL
+BEGIN UPDATE ${t} SET uid = ${UUID_SQL} WHERE ${pk} = NEW.${pk}; END;
+CREATE TRIGGER IF NOT EXISTS sync_${t}_ins AFTER INSERT ON ${t} WHEN (SELECT aplicar FROM sync_controlo) = 0
+BEGIN INSERT INTO sync_fila (tabela, id_local) VALUES ('${t}', NEW.${pk})
+  ON CONFLICT (tabela, id_local) DO UPDATE SET versao = versao + 1; END;
+CREATE TRIGGER IF NOT EXISTS sync_${t}_upd AFTER UPDATE ON ${t} WHEN (SELECT aplicar FROM sync_controlo) = 0
+BEGIN INSERT INTO sync_fila (tabela, id_local) VALUES ('${t}', NEW.${pk})
+  ON CONFLICT (tabela, id_local) DO UPDATE SET versao = versao + 1; END;
+CREATE TRIGGER IF NOT EXISTS sync_${t}_del AFTER DELETE ON ${t}
+BEGIN
+  DELETE FROM sync_fila WHERE tabela = '${t}' AND id_local = OLD.${pk};
+  INSERT OR IGNORE INTO sync_apagados (tabela, uid)
+    SELECT '${t}', OLD.uid WHERE OLD.uid IS NOT NULL AND (SELECT aplicar FROM sync_controlo) = 0;
+END;`
+  )
+  .join("\n")}
+-- As posições contam como alteração do jogador; a tática e o quadro, como alteração da equipa.
+CREATE TRIGGER IF NOT EXISTS sync_posicoes_ins AFTER INSERT ON jogador_posicoes WHEN (SELECT aplicar FROM sync_controlo) = 0
+BEGIN INSERT INTO sync_fila (tabela, id_local) VALUES ('jogadores', NEW.id_jogador)
+  ON CONFLICT (tabela, id_local) DO UPDATE SET versao = versao + 1; END;
+CREATE TRIGGER IF NOT EXISTS sync_posicoes_del AFTER DELETE ON jogador_posicoes WHEN (SELECT aplicar FROM sync_controlo) = 0
+  AND EXISTS (SELECT 1 FROM jogadores WHERE id_jogador = OLD.id_jogador)
+BEGIN INSERT INTO sync_fila (tabela, id_local) VALUES ('jogadores', OLD.id_jogador)
+  ON CONFLICT (tabela, id_local) DO UPDATE SET versao = versao + 1; END;
+CREATE TRIGGER IF NOT EXISTS sync_tatica_ins AFTER INSERT ON tatica WHEN (SELECT aplicar FROM sync_controlo) = 0
+BEGIN INSERT INTO sync_fila (tabela, id_local) VALUES ('tatica', NEW.team_id)
+  ON CONFLICT (tabela, id_local) DO UPDATE SET versao = versao + 1; END;
+CREATE TRIGGER IF NOT EXISTS sync_tatica_del AFTER DELETE ON tatica WHEN (SELECT aplicar FROM sync_controlo) = 0
+  AND EXISTS (SELECT 1 FROM equipas WHERE team_id = OLD.team_id)
+BEGIN INSERT INTO sync_fila (tabela, id_local) VALUES ('tatica', OLD.team_id)
+  ON CONFLICT (tabela, id_local) DO UPDATE SET versao = versao + 1; END;
+CREATE TRIGGER IF NOT EXISTS sync_quadro_ins AFTER INSERT ON quadros_taticos WHEN (SELECT aplicar FROM sync_controlo) = 0
+BEGIN INSERT INTO sync_fila (tabela, id_local) VALUES ('quadro', NEW.team_id)
+  ON CONFLICT (tabela, id_local) DO UPDATE SET versao = versao + 1; END;
+CREATE TRIGGER IF NOT EXISTS sync_quadro_upd AFTER UPDATE ON quadros_taticos WHEN (SELECT aplicar FROM sync_controlo) = 0
+BEGIN INSERT INTO sync_fila (tabela, id_local) VALUES ('quadro', NEW.team_id)
+  ON CONFLICT (tabela, id_local) DO UPDATE SET versao = versao + 1; END;
+`;
 
 function migrar() {
   let versao = consultar("PRAGMA user_version")[0].user_version;
@@ -301,8 +381,9 @@ export async function criarEquipa({ nome_equipa, cor_principal, cor_secundaria, 
     await guardarImagem(nome_imagem, imagem);
   }
   db.run(
-    `INSERT INTO equipas (nome_equipa, cor_principal, cor_secundaria, nome_imagem)
-     VALUES (?, ?, ?, ?)`,
+    `INSERT INTO equipas (nome_equipa, cor_principal, cor_secundaria, nome_imagem, nuvem, papel)
+     VALUES (?, ?, ?, ?, (SELECT COUNT(*) > 0 FROM sync_meta WHERE chave = 'conta'),
+             CASE WHEN EXISTS (SELECT 1 FROM sync_meta WHERE chave = 'conta') THEN 'dono' END)`,
     [nome_equipa, cor_principal, cor_secundaria, nome_imagem]
   );
   const [{ id }] = consultar("SELECT last_insert_rowid() AS id");
@@ -810,5 +891,39 @@ export async function importarCopia(bytes) {
     throw e;
   }
   anterior.close();
+  reporSincronizacao();
   await guardar();
 }
+
+// Depois de abrir uma cópia: volta a receber tudo do servidor e põe na fila tudo o que é das equipas da nuvem.
+function reporSincronizacao() {
+  db.run("DELETE FROM sync_cursor");
+  for (const [t, pk] of Object.entries(SYNC_TABELAS)) {
+    const equipa = t === "equipas" ? "team_id" : t === "eventos" ? "(SELECT team_id FROM games g WHERE g.game_id = x.id_jogo)" : "team_id";
+    db.run(`INSERT OR IGNORE INTO sync_fila (tabela, id_local)
+            SELECT '${t}', ${pk} FROM ${t} x WHERE ${equipa} IN (SELECT team_id FROM equipas WHERE nuvem = 1)`);
+  }
+  db.run(`INSERT OR IGNORE INTO sync_fila (tabela, id_local) SELECT 'tatica', team_id FROM equipas WHERE nuvem = 1`);
+  db.run(`INSERT OR IGNORE INTO sync_fila (tabela, id_local) SELECT 'quadro', team_id FROM quadros_taticos
+          WHERE team_id IN (SELECT team_id FROM equipas WHERE nuvem = 1)`);
+}
+
+// Acesso direto à base de dados, só para a sincronização (sync.js).
+export const paraSync = {
+  consultar,
+  executar: (sql, params = []) => db.run(sql, params),
+  transacao,
+  guardar: () => guardar({ silencioso: true }),
+  avisarGuardado: () => window.dispatchEvent(new Event("futtrack:guardado")),
+  // Enquanto corre fn, os triggers não registam nada (é a sincronização a escrever).
+  aplicar(fn) {
+    return transacao(() => {
+      db.run("UPDATE sync_controlo SET aplicar = 1");
+      try {
+        return fn();
+      } finally {
+        db.run("UPDATE sync_controlo SET aplicar = 0");
+      }
+    });
+  },
+};
