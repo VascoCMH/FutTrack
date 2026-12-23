@@ -1,6 +1,6 @@
 // Service worker: guarda os ficheiros da app em cache para funcionar sem internet.
 // Sempre que mudares algum ficheiro da app, aumenta o número da versão.
-const VERSAO = "futtrack-v18";
+const VERSAO = "futtrack-v19";
 
 const FICHEIROS = [
   "./",
@@ -25,7 +25,10 @@ const FICHEIROS = [
   "js/vista-plano.js",
   "js/armazenamento.js",
   "js/vista-dados.js",
+  "js/nuvem.js",
+  "js/vista-conta.js",
   "vendor/sql-wasm.js",
+  "vendor/supabase.js",
   "vendor/sql-wasm.wasm",
   "manifest.webmanifest",
   "icons/icon-192.png",
@@ -59,7 +62,8 @@ self.addEventListener("activate", (e) => {
 
 // Rede primeiro (para receber atualizações); se não houver internet, usa a cache.
 self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET") return;
+  // Só os ficheiros da app; os pedidos ao servidor (Supabase) passam sem cache.
+  if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
     fetch(e.request)
       .then((resp) => {

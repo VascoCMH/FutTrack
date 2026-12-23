@@ -1,0 +1,360 @@
+// Página inicial: secção "A tua conta" e a janela para entrar, criar conta, confirmar o email,
+// recuperar a palavra-passe e gerir a conta (nome, palavra-passe, sair, apagar).
+import { el } from "./util.js";
+import {
+  nuvemDisponivel,
+  sessaoAtual,
+  aoMudarSessao,
+  criarConta,
+  entrar,
+  sair,
+  reenviarConfirmacao,
+  pedirRecuperacao,
+  confirmarCodigo,
+  mudarPalavraPasse,
+  lerPerfil,
+  mudarNome,
+  apagarConta,
+  mensagemErro,
+  tratarRegressoDoEmail,
+} from "./nuvem.js";
+
+const MIN_PALAVRA_PASSE = 8;
+
+const seccao = document.getElementById("conta-app");
+const dialogo = document.getElementById("dialogo-conta");
+const form = document.getElementById("form-conta");
+
+let perfil = null; // { id, email, nome } quando há sessão
+let emailPendente = ""; // email à espera de confirmação ou recuperação
+
+// ---------- Secção na página inicial ----------
+
+function desenharSeccao(aviso = null) {
+  if (!nuvemDisponivel()) {
+    seccao.hidden = true;
+    return;
+  }
+  seccao.hidden = false;
+  const msg = el("p", { class: `msg-dados${aviso?.erro ? " erro" : ""}`, role: "status" }, aviso?.texto || "");
+  if (perfil) {
+    const inicial = (perfil.nome || perfil.email || "?").trim().charAt(0).toUpperCase();
+    const gerir = el("button", { type: "button", class: "btn secundario pequeno" }, "A minha conta");
+    gerir.addEventListener("click", () => abrir("gerir"));
+    seccao.replaceChildren(
+      el("div", { class: "avatar-conta", "aria-hidden": "true" }, inicial),
+      el(
+        "div",
+        { class: "texto-dados" },
+        el("h2", {}, "A tua conta"),
+        el("p", {}, el("strong", {}, perfil.nome || "Sem nome"), ` · ${perfil.email}`),
+        el("p", { class: "nota-conta" }, "A sincronização entre aparelhos e a partilha com outros treinadores chegam nas próximas atualizações.")
+      ),
+      el("div", { class: "acoes-dados" }, gerir),
+      msg
+    );
+  } else {
+    const btnEntrar = el("button", { type: "button", class: "btn primario pequeno" }, "Entrar");
+    const btnCriar = el("button", { type: "button", class: "btn secundario pequeno" }, "Criar conta");
+    btnEntrar.addEventListener("click", () => abrir("entrar"));
+    btnCriar.addEventListener("click", () => abrir("criar"));
+    seccao.replaceChildren(
+      el(
+        "div",
+        { class: "texto-dados" },
+        el("h2", {}, "A tua conta"),
+        el("p", {}, "Opcional. Com uma conta vais poder ter as equipas em todos os teus aparelhos e partilhá-las com outros treinadores. Sem conta, tudo continua a funcionar como agora.")
+      ),
+      el("div", { class: "acoes-dados" }, btnEntrar, btnCriar),
+      msg
+    );
+  }
+}
+
+async function atualizarPerfil(aviso) {
+  try {
+    perfil = (await sessaoAtual()) ? await lerPerfil() : null;
+  } catch (e) {
+    console.warn(e);
+    const s = await sessaoAtual();
+    perfil = s ? { id: s.user.id, email: s.user.email, nome: s.user.user_metadata?.nome || "" } : null;
+  }
+  desenharSeccao(aviso);
+}
+
+// ---------- Janela ----------
+
+const campo = (rotulo, props) => {
+  const input = el("input", props);
+  return [el("label", { class: "campo" }, el("span", {}, rotulo), input), input];
+};
+const ligacao = (texto, fn) => {
+  const b = el("button", { type: "button", class: "ligacao" }, texto);
+  b.addEventListener("click", fn);
+  return b;
+};
+
+let aoSubmeter = null;
+let erroEl = null;
+let okEl = null;
+
+function mostrarErro(texto) {
+  erroEl.textContent = texto;
+  erroEl.hidden = !texto;
+  if (texto) okEl.hidden = true;
+}
+function mostrarOk(texto) {
+  okEl.textContent = texto;
+  okEl.hidden = !texto;
+  if (texto) erroEl.hidden = true;
+}
+
+function montar(titulo, filhos, botao, enviar, extra = []) {
+  erroEl = el("p", { class: "erro erro-conta", role: "alert", hidden: true });
+  okEl = el("p", { class: "ok-conta", role: "status", hidden: true });
+  const fechar = el("button", { type: "button", class: "btn secundario" }, "Fechar");
+  fechar.addEventListener("click", () => dialogo.close());
+  const acoes = el("div", { class: "acoes" }, fechar);
+  if (botao) acoes.append(el("button", { type: "submit", class: "btn primario" }, botao));
+  form.replaceChildren(el("h2", {}, titulo), ...filhos, erroEl, okEl, ...(extra.length ? [el("div", { class: "ligacoes-conta" }, ...extra)] : []), acoes);
+  aoSubmeter = enviar;
+  form.querySelector("input")?.focus();
+}
+
+async function ocupado(fn) {
+  const botoes = form.querySelectorAll("button");
+  botoes.forEach((b) => (b.disabled = true));
+  mostrarErro("");
+  try {
+    await fn();
+  } catch (e) {
+    console.warn(e);
+    mostrarErro(mensagemErro(e));
+  } finally {
+    botoes.forEach((b) => (b.disabled = false));
+  }
+}
+
+const emailValido = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+
+const MODOS = {
+  entrar() {
+    const [lEmail, email] = campo("Email", { type: "email", autocomplete: "email", required: true, value: emailPendente });
+    const [lPass, pass] = campo("Palavra-passe", { type: "password", autocomplete: "current-password", required: true });
+    montar(
+      "Entrar",
+      [lEmail, lPass],
+      "Entrar",
+      () =>
+        ocupado(async () => {
+          emailPendente = email.value.trim();
+          if (!emailValido(emailPendente) || !pass.value) return mostrarErro("Escreve o email e a palavra-passe.");
+          try {
+            await entrar(emailPendente, pass.value);
+          } catch (e) {
+            if (e.code === "email_not_confirmed") return abrir("confirmar", { aviso: mensagemErro(e) });
+            throw e;
+          }
+          dialogo.close();
+          await atualizarPerfil({ texto: "Entraste na tua conta." });
+        }),
+      [ligacao("Esqueci-me da palavra-passe", () => abrir("recuperar")), ligacao("Criar conta", () => abrir("criar"))]
+    );
+  },
+
+  criar() {
+    const [lNome, nome] = campo("O teu nome", { type: "text", autocomplete: "name", maxlength: "80", required: true, placeholder: "Ex.: João Silva" });
+    const [lEmail, email] = campo("Email", { type: "email", autocomplete: "email", required: true, value: emailPendente });
+    const [lPass, pass] = campo(`Palavra-passe (pelo menos ${MIN_PALAVRA_PASSE} caracteres)`, {
+      type: "password",
+      autocomplete: "new-password",
+      minlength: String(MIN_PALAVRA_PASSE),
+      required: true,
+    });
+    montar(
+      "Criar conta",
+      [lNome, lEmail, lPass, el("p", { class: "nota-conta" }, "Os teus dados ficam num servidor na União Europeia. Podes apagar a conta (e tudo o que é teu) quando quiseres.")],
+      "Criar conta",
+      () =>
+        ocupado(async () => {
+          emailPendente = email.value.trim();
+          if (!nome.value.trim()) return mostrarErro("Escreve o teu nome.");
+          if (!emailValido(emailPendente)) return mostrarErro("Escreve um email válido.");
+          if (pass.value.length < MIN_PALAVRA_PASSE) return mostrarErro(`A palavra-passe tem de ter pelo menos ${MIN_PALAVRA_PASSE} caracteres.`);
+          const r = await criarConta(nome.value.trim(), emailPendente, pass.value);
+          if (r.confirmar) return abrir("confirmar");
+          dialogo.close();
+          await atualizarPerfil({ texto: "Conta criada." });
+        }),
+      [ligacao("Já tenho conta", () => abrir("entrar"))]
+    );
+  },
+
+  confirmar({ aviso } = {}) {
+    const [lCod, cod] = campo("Código do email", { type: "text", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "10" });
+    montar(
+      "Confirma o teu email",
+      [
+        el("p", {}, aviso || `Enviámos um email para ${emailPendente}. Carrega no link do email ou escreve aqui o código que lá vem.`),
+        el("p", { class: "nota-conta" }, "Não chegou? Vê no spam, ou pede outro."),
+        lCod,
+      ],
+      "Confirmar",
+      () =>
+        ocupado(async () => {
+          if (!/^\d{6,10}$/.test(cod.value.replace(/\s/g, ""))) return mostrarErro("Escreve o código do email.");
+          await confirmarCodigo(emailPendente, cod.value, "signup");
+          dialogo.close();
+          await atualizarPerfil({ texto: "Email confirmado. Entraste na tua conta." });
+        }),
+      [
+        ligacao("Enviar outro email", () =>
+          ocupado(async () => {
+            await reenviarConfirmacao(emailPendente);
+            mostrarOk("Enviámos outro email.");
+          })
+        ),
+        ligacao("Já confirmei: entrar", () => abrir("entrar")),
+      ]
+    );
+  },
+
+  recuperar() {
+    const [lEmail, email] = campo("Email da conta", { type: "email", autocomplete: "email", required: true, value: emailPendente });
+    montar(
+      "Recuperar a palavra-passe",
+      [el("p", {}, "Enviamos-te um email com um link (e um código) para escolheres uma palavra-passe nova."), lEmail],
+      "Enviar email",
+      () =>
+        ocupado(async () => {
+          emailPendente = email.value.trim();
+          if (!emailValido(emailPendente)) return mostrarErro("Escreve um email válido.");
+          await pedirRecuperacao(emailPendente);
+          abrir("recuperar-codigo");
+        }),
+      [ligacao("Voltar a entrar", () => abrir("entrar"))]
+    );
+  },
+
+  "recuperar-codigo"() {
+    const [lCod, cod] = campo("Código do email", { type: "text", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "10" });
+    const [lPass, pass] = campo("Palavra-passe nova", { type: "password", autocomplete: "new-password", minlength: String(MIN_PALAVRA_PASSE) });
+    montar(
+      "Palavra-passe nova",
+      [el("p", {}, `Se existir uma conta com ${emailPendente}, enviámos um email. Carrega no link do email ou escreve aqui o código e a palavra-passe nova.`), lCod, lPass],
+      "Mudar palavra-passe",
+      () =>
+        ocupado(async () => {
+          if (!/^\d{6,10}$/.test(cod.value.replace(/\s/g, ""))) return mostrarErro("Escreve o código do email.");
+          if (pass.value.length < MIN_PALAVRA_PASSE) return mostrarErro(`A palavra-passe tem de ter pelo menos ${MIN_PALAVRA_PASSE} caracteres.`);
+          await confirmarCodigo(emailPendente, cod.value, "recovery");
+          await mudarPalavraPasse(pass.value);
+          dialogo.close();
+          await atualizarPerfil({ texto: "Palavra-passe mudada. Entraste na tua conta." });
+        })
+    );
+  },
+
+  // Depois de abrir o link de recuperação do email.
+  nova() {
+    const [lPass, pass] = campo("Palavra-passe nova", { type: "password", autocomplete: "new-password", minlength: String(MIN_PALAVRA_PASSE) });
+    montar("Escolhe uma palavra-passe nova", [lPass], "Guardar", () =>
+      ocupado(async () => {
+        if (pass.value.length < MIN_PALAVRA_PASSE) return mostrarErro(`A palavra-passe tem de ter pelo menos ${MIN_PALAVRA_PASSE} caracteres.`);
+        await mudarPalavraPasse(pass.value);
+        dialogo.close();
+        await atualizarPerfil({ texto: "Palavra-passe mudada." });
+      })
+    );
+  },
+
+  gerir() {
+    const [lNome, nome] = campo("Nome", { type: "text", maxlength: "80", value: perfil?.nome || "" });
+    const guardarNome = el("button", { type: "button", class: "btn secundario pequeno" }, "Guardar nome");
+    guardarNome.addEventListener("click", () =>
+      ocupado(async () => {
+        if (!nome.value.trim()) return mostrarErro("Escreve o teu nome.");
+        await mudarNome(nome.value.trim());
+        await atualizarPerfil();
+        mostrarOk("Nome guardado.");
+      })
+    );
+    const [lPass, pass] = campo("Palavra-passe nova", { type: "password", autocomplete: "new-password", minlength: String(MIN_PALAVRA_PASSE) });
+    const guardarPass = el("button", { type: "button", class: "btn secundario pequeno" }, "Mudar palavra-passe");
+    guardarPass.addEventListener("click", () =>
+      ocupado(async () => {
+        if (pass.value.length < MIN_PALAVRA_PASSE) return mostrarErro(`A palavra-passe tem de ter pelo menos ${MIN_PALAVRA_PASSE} caracteres.`);
+        await mudarPalavraPasse(pass.value);
+        pass.value = "";
+        mostrarOk("Palavra-passe mudada.");
+      })
+    );
+    const btnSair = el("button", { type: "button", class: "btn secundario" }, "Sair da conta");
+    btnSair.addEventListener("click", () =>
+      ocupado(async () => {
+        await sair();
+        dialogo.close();
+        await atualizarPerfil({ texto: "Saíste da conta. Os dados deste aparelho continuam cá." });
+      })
+    );
+    const btnApagar = el("button", { type: "button", class: "btn perigo" }, "Apagar conta");
+    btnApagar.addEventListener("click", () =>
+      ocupado(async () => {
+        const resposta = prompt(
+          "Apagar a conta apaga-a do servidor, com as equipas de que és dono (para todos os que as partilham).\n" +
+            "Os dados guardados neste aparelho ficam cá.\n\nPara confirmar, escreve APAGAR."
+        );
+        if (resposta?.trim().toUpperCase() !== "APAGAR") return;
+        await apagarConta();
+        dialogo.close();
+        await atualizarPerfil({ texto: "A tua conta foi apagada." });
+      })
+    );
+    montar(
+      "A minha conta",
+      [
+        el("p", { class: "nota-conta" }, perfil?.email || ""),
+        lNome,
+        el("div", { class: "linha-botao-conta" }, guardarNome),
+        lPass,
+        el("div", { class: "linha-botao-conta" }, guardarPass),
+        el("div", { class: "zona-sair-conta" }, btnSair, btnApagar),
+      ],
+      null,
+      null
+    );
+  },
+};
+
+function abrir(modo, opcoes) {
+  MODOS[modo](opcoes);
+  if (!dialogo.open) dialogo.showModal();
+}
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  aoSubmeter?.();
+});
+
+// ---------- Arranque ----------
+
+export async function iniciarConta() {
+  if (!nuvemDisponivel()) {
+    seccao.hidden = true;
+    return;
+  }
+  aoMudarSessao((evento) => {
+    if (evento === "PASSWORD_RECOVERY") abrir("nova");
+    else if (evento === "SIGNED_OUT" || evento === "SIGNED_IN") atualizarPerfil();
+  });
+  let aviso = null;
+  try {
+    const r = await tratarRegressoDoEmail();
+    if (r?.erro) aviso = { texto: r.erro, erro: true };
+    else if (r?.entrou) aviso = { texto: "Email confirmado. Entraste na tua conta." };
+    else if (r?.confirmado) aviso = { texto: "Email confirmado. Já podes entrar na tua conta." };
+  } catch (e) {
+    console.warn(e);
+  }
+  await atualizarPerfil(aviso);
+}

@@ -24,6 +24,21 @@ Sem conta, a app continua a funcionar como antes (tudo só no aparelho).
    Estas duas podem estar no código da app: são públicas e as regras do `esquema.sql` é que protegem os dados.
    **A chave `secret` / `service_role` nunca se põe na app nem se partilha.**
 
+## Emails (confirmar conta e recuperar a palavra-passe)
+
+A app aceita o **link** do email (no browser) e também o **código** do email (útil nas apps de Windows
+e Android, onde o link abre o browser). Para o código aparecer no email:
+
+1. **Authentication** → **Emails** (ou **Email Templates**) → **Confirm signup**: acrescenta ao texto
+   `<p>Ou escreve este código na app: <strong>{{ .Token }}</strong></p>` e guarda.
+2. Faz o mesmo em **Reset Password**.
+3. Em **Authentication** → **URL Configuration** → **Redirect URLs**, acrescenta os endereços onde abres a app
+   no browser, por exemplo `http://localhost:8000/**` e `http://192.168.*.*:8000/**` (o do telemóvel na rede de casa).
+
+O servidor de email que vem com o Supabase só envia **2 emails por hora** e serve para testar.
+Antes de outros treinadores usarem a app, convém ligar um serviço de email próprio
+(**Authentication** → **Emails** → **SMTP Settings**; por exemplo Resend ou Brevo, que têm planos gratuitos).
+
 ## O que está no esquema
 
 - Tabelas `equipas`, `jogadores`, `jogos`, `eventos`, `taticas`, `quadros_taticos` (com ids UUID criados na app,

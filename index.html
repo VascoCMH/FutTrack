@@ -23,6 +23,8 @@
       <p id="estado" class="estado">A carregar…</p>
       <ul id="lista-equipas" class="lista-equipas" aria-label="Equipas"></ul>
 
+      <section id="conta-app" class="dados-app conta-app" aria-label="A tua conta" hidden></section>
+
       <section class="dados-app" aria-labelledby="titulo-dados">
         <div class="texto-dados">
           <h2 id="titulo-dados">Os teus dados</h2>
@@ -590,7 +592,12 @@
     <div id="conteudo-ficha"></div>
   </dialog>
 
+  <dialog id="dialogo-conta" class="dialogo">
+    <form id="form-conta" method="dialog" novalidate></form>
+  </dialog>
+
   <script src="vendor/sql-wasm.js"></script>
+  <script src="vendor/supabase.js"></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

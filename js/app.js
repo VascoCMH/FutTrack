@@ -4,6 +4,7 @@ import { mostrarEquipas } from "./vista-equipas.js";
 import { mostrarEquipa, sairEquipa } from "./vista-equipa.js";
 import { mostrarJogo, sairJogo } from "./vista-jogo.js";
 import { iniciarDados } from "./vista-dados.js";
+import { iniciarConta } from "./vista-conta.js";
 import { eApp } from "./armazenamento.js";
 
 const vistaEquipas = document.getElementById("vista-equipas");
@@ -33,6 +34,8 @@ async function navegar() {
   try {
     await iniciarBaseDados();
     await iniciarDados();
+    // A conta é opcional: se falhar (ex.: sem internet), a app funciona na mesma.
+    iniciarConta().catch((e) => console.warn("Conta:", e));
     window.addEventListener("hashchange", navegar);
     await navegar();
   } catch (err) {
