@@ -252,7 +252,7 @@ export async function mostrarEquipa(team_id, separador = "jogos") {
   if (separador === "plantel") await mostrarPlantel(equipa);
   else if (separador === "tatica") await mostrarPlano(equipa);
   else if (separador === "quadro") await mostrarTatica(equipa);
-  else if (separador === "estatisticas") mostrarEstatisticas(equipa, { bola });
+  else if (separador === "estatisticas") mostrarEstatisticas(equipa, { bola, linhaJogo });
   else desenharJogos();
 }
 

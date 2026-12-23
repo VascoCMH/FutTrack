@@ -2306,3 +2306,23 @@ body.a-arrastar, body.a-arrastar * { cursor: grabbing !important; user-select: n
 @media (max-width: 760px) {
   .corpo-estatisticas .resumo-numeros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
 }
+
+/* Resumo das estatísticas no PC: cabe no ecrã, sem scroll. */
+@media (min-width: 761px) {
+  .conteudo-estatisticas.fixo { flex: 1 1 auto; min-height: 0; width: 100%; grid-template-rows: minmax(0, 1fr); padding-bottom: 14px; }
+  .conteudo-estatisticas.fixo { align-items: stretch; }
+  .fixo .menu-estatisticas { align-self: start; }
+  .fixo .corpo-estatisticas { min-height: 0; height: 100%; overflow: hidden; display: flex; flex-direction: column; }
+  .fixo .corpo-estatisticas > .painel { flex: 0 0 auto; }
+  .fixo .corpo-estatisticas > .painel-habitual { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .fixo .grelha-habitual { flex: 1 1 auto; min-height: 0; grid-template-columns: minmax(0, 1.15fr) minmax(260px, 1fr); grid-template-rows: minmax(0, 1fr); padding-bottom: 14px; }
+  .fixo .grelha-habitual .em-campo { height: 100%; min-height: 0; padding: 4px 0 0; container-type: size; display: grid; justify-items: center; align-items: start; }
+  .fixo .grelha-habitual .campo-onze { width: min(100cqw, 100cqh / 1.15); }
+  .fixo .lado-habitual { min-height: 0; height: 100%; overflow: hidden; display: flex; flex-direction: column; gap: 4px; }
+  .fixo .lista-onze-habitual { flex: 0 0 auto; margin-top: 4px; }
+  .fixo .lista-onze-habitual li { padding: 5px 10px; }
+  .fixo .resultados-habitual { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .fixo .resultados-habitual .titulo-lista-taticas { margin-top: 10px; }
+  .fixo .resultados-habitual .lista-jogos { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+}
+.lista-onze-habitual li { grid-template-columns: 92px minmax(0, 1fr); }

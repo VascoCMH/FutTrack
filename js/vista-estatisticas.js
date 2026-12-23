@@ -17,6 +17,9 @@ import { miniCampos } from "./vista-plano.js";
 const corpo = document.getElementById("corpo-estatisticas");
 let equipa = null;
 let bolaDe = null; // função que desenha a bola de resultado (V/E/D) de um jogo (vem de vista-equipa.js)
+let linhaDe = null; // função que desenha a linha de um jogo na lista de resultados (vem de vista-equipa.js)
+const secao = document.getElementById("secao-estatisticas");
+const noPC = window.matchMedia("(min-width: 761px)");
 let vista = "resumo";
 let faseOnze = "com";
 let ordem = { coluna: "minutos", desc: true };
@@ -27,13 +30,26 @@ for (const b of document.querySelectorAll("[data-vista-est]"))
     desenhar();
   });
 
-export function mostrarEstatisticas(eq, { bola }) {
+export function mostrarEstatisticas(eq, { bola, linhaJogo }) {
   equipa = eq;
   bolaDe = bola;
+  linhaDe = linhaJogo;
   desenhar();
 }
 
+// No PC, o Resumo cabe no ecrã (sem scroll): o campo encolhe e os últimos resultados são só os que cabem.
+const resumoFixo = () => vista === "resumo" && noPC.matches;
+let esperaRedesenho = null;
+window.addEventListener("resize", () => {
+  if (secao.hidden) return;
+  clearTimeout(esperaRedesenho);
+  esperaRedesenho = setTimeout(desenhar, 150);
+});
+
 function desenhar() {
+  const fixo = resumoFixo();
+  secao.classList.toggle("fixo", fixo);
+  document.body.classList.toggle("sem-scroll", fixo);
   for (const b of document.querySelectorAll("[data-vista-est]")) {
     const ativo = b.dataset.vistaEst === vista;
     b.classList.toggle("ativo", ativo);
@@ -93,10 +109,19 @@ function desenharResumo() {
       ...numeros.map(([sigla, valor, titulo]) =>
         el("div", { class: "numero", title: titulo }, el("span", { class: "valor" }, `${valor}`), el("span", { class: "sigla" }, sigla))))
   );
-  corpo.replaceChildren(registo, desenharOnzeHabitual());
+  corpo.replaceChildren(registo, desenharOnzeHabitual(jogos));
+  if (resumoFixo()) requestAnimationFrame(cortarResultados);
 }
 
-function desenharOnzeHabitual() {
+// Tira os últimos resultados que não cabem inteiros.
+function cortarResultados() {
+  const lista = corpo.querySelector(".resultados-habitual .lista-jogos");
+  if (!lista) return;
+  while (lista.children.length && lista.scrollHeight > lista.clientHeight + 1) lista.lastElementChild.remove();
+  corpo.querySelector(".resultados-habitual").hidden = !lista.children.length;
+}
+
+function desenharOnzeHabitual(jogos) {
   const usadas = taticasUsadas(equipa.team_id);
   if (!usadas.length)
     return painel("Onze habitual", el("p", { class: "nota" }, "Aparece quando houver jogos ao vivo (in depth) com o onze no campo."));
@@ -130,16 +155,20 @@ function desenharOnzeHabitual() {
         const pc = lugarNum(o.com).pos, ps = lugarNum(o.sem).pos;
         return el("li", {},
           el("span", { class: "pos-habitual" }, pc === ps ? pc : `${pc} → ${ps}`),
-          el("span", { class: "nome-habitual" }, o.jogador ? nomeMostrado(o.jogador) : "—"),
-          el("span", { class: "pontos-habitual", title: "Minutos com bola na posição de cima + minutos sem bola na posição de baixo" },
-            o.jogador ? (o.pontos ? `${o.pontos} pts` : "sem minutos") : ""));
+          el("span", { class: "nome-habitual" }, o.jogador ? nomeMostrado(o.jogador) : "—"));
       }));
   const s = el("section", { class: "painel painel-habitual" },
     el("div", { class: "painel-titulo titulo-onze-jogo" }, el("h2", {}, "Onze habitual"), abas),
     el("p", { class: "nome-tatica-jogo" }, `Tática mais usada: ${nome} · ${tatica.jogos.length} ${tatica.jogos.length === 1 ? "jogo" : "jogos"}`),
-    el("div", { class: "grelha-habitual" }, el("div", { class: "em-campo" }, campoOnze(lugares, { equipa })), lista),
-    el("p", { class: "nota nota-habitual" },
-      "Para cada lugar da tática, conta os minutos que cada jogador jogou com bola nessa posição e os minutos que jogou sem bola na posição para onde o lugar passa. Fica quem tiver mais pontos.")
+    el("div", { class: "grelha-habitual" },
+      el("div", { class: "em-campo" }, campoOnze(lugares, { equipa })),
+      el("div", { class: "lado-habitual" },
+        lista,
+        resumoFixo() && jogos.length
+          ? el("div", { class: "resultados-habitual" },
+              el("h3", { class: "titulo-lista-taticas" }, "Últimos resultados"),
+              el("ol", { class: "lista-jogos" }, ...jogos.map((j) => linhaDe(j, equipa, true))))
+          : null))
   );
   return s;
 }
