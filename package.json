@@ -7,15 +7,18 @@
     "web": "node scripts/copiar-web.mjs",
     "app:windows": "tauri build",
     "app:windows:dev": "tauri dev",
-    "app:android": "npm run web && cap sync android"
+    "app:android": "npm run web && cap sync android",
+    "chaves": "node scripts/gerar-chaves.mjs"
   },
   "devDependencies": {
     "@capacitor/android": "^9.2.0",
     "@capacitor/app": "^9.0.3",
+    "@capacitor/browser": "^9.0.3",
     "@capacitor/cli": "^9.2.0",
     "@capacitor/core": "^9.2.0",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/share": "^9.0.3",
-    "@tauri-apps/cli": "^2.13.1"
+    "@tauri-apps/cli": "^2.13.1",
+    "node-forge": "^1.4.5"
   }
 }

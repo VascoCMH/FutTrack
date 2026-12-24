@@ -28,14 +28,35 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "publisher": "FutTrack",
     "shortDescription": "Estatísticas de futebol offline",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["Portuguese"]
+        "languages": [
+          "Portuguese"
+        ]
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVFODkxRTI4MDcwNzk0MzgKUldRNGxBY0hLQjZKWHVIYk5kc21ZNmF2YzNiQzBhTWRDbVE5M0NreE85RklQZ282OENRd2RacE8K",
+      "endpoints": [
+        "https://github.com/VascoCMH/FutTrack/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
       }
     }
   }

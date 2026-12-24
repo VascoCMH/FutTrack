@@ -2,6 +2,7 @@
 import { exportarCopia, lerCopia, importarCopia } from "./db.js";
 import { plataforma, ondeEstaoOsDados } from "./armazenamento.js";
 import { IDIOMAS, idioma, mudarIdioma, t } from "./i18n.js";
+import { VERSAO } from "./versao.js";
 
 const local = document.getElementById("local-dados");
 const msg = document.getElementById("msg-dados");
@@ -17,6 +18,7 @@ function aviso(texto, erro = false) {
 }
 
 export async function iniciarDados() {
+  document.getElementById("versao-app").textContent = t("Versão {x}", { x: VERSAO });
   const selIdioma = document.getElementById("sel-idioma");
   for (const [id, nome] of Object.entries(IDIOMAS)) selIdioma.append(new Option(nome, id, false, id === idioma));
   selIdioma.addEventListener("change", () => mudarIdioma(selIdioma.value));

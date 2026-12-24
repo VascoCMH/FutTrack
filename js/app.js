@@ -7,6 +7,7 @@ import { mostrarJogo, sairJogo } from "./vista-jogo.js";
 import { iniciarDados } from "./vista-dados.js";
 import { iniciarConta } from "./vista-conta.js";
 import { eApp } from "./armazenamento.js";
+import { verificarAtualizacoes } from "./atualizacoes.js";
 
 const vistaEquipas = document.getElementById("vista-equipas");
 const vistaEquipa = document.getElementById("vista-equipa");
@@ -44,6 +45,7 @@ window.addEventListener("futtrack:dados-remotos", () => {
     await iniciarDados();
     // A conta é opcional: se falhar (ex.: sem internet), a app funciona na mesma.
     iniciarConta().catch((e) => console.warn("Conta:", e));
+    verificarAtualizacoes();
     window.addEventListener("hashchange", () => navegar());
     await navegar();
   } catch (err) {
