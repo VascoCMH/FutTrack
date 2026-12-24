@@ -7,7 +7,7 @@
 // As chaves ficam na pasta FutTrack-chaves, na tua pasta pessoal (fora do projeto), com um
 // LEIA-ME.txt a dizer o que pôr em cada segredo do GitHub. Guarda uma cópia dessa pasta num sítio
 // seguro: se perderes a chave do Android, as apps instaladas deixam de poder ser atualizadas.
-import { mkdirSync, existsSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, existsSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -66,8 +66,15 @@ writeFileSync(join(pasta, "ANDROID_KEYSTORE.txt"), bytes.toString("base64"));
 
 // ---------- Windows: chave das atualizações (Tauri) ----------
 console.log("A criar a chave das atualizações do Windows…");
-const tauri = join("node_modules", ".bin", process.platform === "win32" ? "tauri.cmd" : "tauri");
-execFileSync(tauri, ["signer", "generate", "--ci", "-w", tauriKey, "-p", senha], { stdio: "ignore", shell: process.platform === "win32" });
+// O Tauri corre com o próprio node (sem passar pela linha de comandos do Windows), para os caminhos
+// com espaços (ex.: C:\Users\Nome Apelido) não se partirem. Se falhar, o erro não mostra a palavra-passe.
+try {
+  execFileSync(process.execPath, [join("node_modules", "@tauri-apps", "cli", "tauri.js"), "signer", "generate", "--ci", "-w", tauriKey, "-p", senha], { stdio: "ignore" });
+} catch {
+  rmSync(pasta, { recursive: true, force: true });
+  console.error("Não foi possível criar a chave das atualizações do Windows. Correste antes \"npm ci\" nesta pasta?");
+  process.exit(1);
+}
 const publica = readFileSync(`${tauriKey}.pub`, "utf8").trim();
 
 writeFileSync(
