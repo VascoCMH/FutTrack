@@ -144,7 +144,7 @@ export function linhaJogo(jogo, equipa, clicavel = false) {
   const li = el(
     "li",
     { class: `jogo${clicavel ? " clicavel" : ""}${jogo.estado === "em_curso" ? " em-curso" : ""}` },
-    jogo.estado === "em_curso" ? el("span", { class: "bola vivo", title: "Jogo a decorrer" }) : bola(jogo),
+    jogo.estado === "em_curso" ? el("span", { class: "bola vivo", title: String(typeof jogo.relogio === "string" ? jogo.relogio : JSON.stringify(jogo.relogio)).includes('"manual":true') ? "Registo por terminar" : "Jogo a decorrer" }) : bola(jogo),
     el(
       "div",
       { class: "data-jogo" },
@@ -362,7 +362,7 @@ const previewJogo = document.getElementById("preview-jogo");
 const btnGuardarJogo = document.getElementById("btn-guardar-jogo");
 let adversariosConhecidos = [];
 let plantel = [];
-let modo = null; // "simples" ou "detalhado"
+let modo = null; // "simples", "manual" (in depth, depois do jogo) ou "detalhado" (ao vivo)
 let passo = "dados"; // in depth: "dados", "onze" ou "suplentes"
 let suplentesDesmarcados = new Set(); // jogadores que não vão para o banco
 // Escolhas de cada golo/expulsão, guardadas para não se perderem quando o número muda.
@@ -725,7 +725,7 @@ function mostrarPasso(p) {
     li.classList.toggle("feito", ["dados", "onze", "suplentes"].indexOf(li.dataset.passo) < ["dados", "onze", "suplentes"].indexOf(p));
   }
   erroJogo.hidden = true;
-  if (modo === "detalhado") btnGuardarJogo.textContent = p === "suplentes" ? "Começar jogo" : "Seguinte";
+  if (modo !== "simples") btnGuardarJogo.textContent = p === "suplentes" ? (modo === "manual" ? "Registar eventos" : "Começar jogo") : "Seguinte";
   if (p === "onze") mostrarFaseOnze("com");
   if (p === "suplentes") desenharSuplentes();
   form.scrollTop = 0;
@@ -750,6 +750,7 @@ function atualizarFormulario() {
 function escolherModo(m) {
   modo = m;
   dialogo.classList.remove("onze-largo");
+  dialogo.classList.toggle("modo-simples", m === "simples");
   escolhaModo.hidden = !!m;
   corpoForm.hidden = !m;
   if (!m) {
@@ -757,7 +758,7 @@ function escolherModo(m) {
     return;
   }
   const simples = m === "simples";
-  tituloJogo.textContent = simples ? "Jogo simples" : "Jogo ao vivo";
+  tituloJogo.textContent = simples ? "Jogo simples" : m === "manual" ? "Jogo in depth" : "Jogo ao vivo";
   parteSimples.hidden = !simples;
   parteDetalhada.hidden = simples;
   passosJogo.hidden = simples;
@@ -892,7 +893,8 @@ form.addEventListener("submit", async (e) => {
     const id = await criarJogoDetalhado(
       { ...jogo, penaltis_nossos: null, penaltis_adversario: null },
       lerTitulares(),
-      lerSuplentes()
+      lerSuplentes(),
+      { manual: modo === "manual" }
     );
     dialogo.close();
     location.hash = `#/jogo/${id}`;

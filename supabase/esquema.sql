@@ -145,6 +145,8 @@ create table if not exists public.eventos (
 -- Nos titulares: lugar = lugar com bola; lugar_sem_bola e funcao completam a tática usada no jogo.
 alter table public.eventos add column if not exists lugar_sem_bola integer check (lugar_sem_bola between 1 and 24);
 alter table public.eventos add column if not exists funcao text check (funcao is null or length(funcao) <= 300);
+-- Segundo do evento (0-59), do cronómetro dos jogos ao vivo.
+alter table public.eventos add column if not exists segundo integer check (segundo between 0 and 59);
 create index if not exists idx_eventos_sync on public.eventos (team_id, atualizado_em);
 create index if not exists idx_eventos_jogo on public.eventos (id_jogo);
 

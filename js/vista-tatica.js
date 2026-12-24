@@ -228,6 +228,8 @@ function desenhar() {
 
   const campo = el("div", { class: "relvado" });
   campo.innerHTML = svgCampo();
+  // Marca de água muito leve no meio do campo.
+  campo.append(el("div", { class: "marca-agua", "aria-hidden": "true" }, el("img", { src: "icons/logo.png", alt: "" }), el("span", {}, "Fut", el("b", {}, "Track"))));
   const c0 = paraEcra(0, 0), c1 = paraEcra(100, 100);
   Object.assign(campo.style, {
     left: `${Math.min(c0.left, c1.left)}%`,

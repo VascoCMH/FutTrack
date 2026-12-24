@@ -39,6 +39,17 @@ const emCampoEl = $("em-campo");
 const bancoEl = $("banco");
 
 const ao_vivo = () => jogo.estado === "em_curso";
+// Jogo "in depth": os eventos registam-se depois do jogo, sem cronómetro, com o minuto escrito à mão.
+const manual = () => !!jogo.relogio?.manual;
+let ultimoMinutoManual = null; // o minuto do último evento registado (sugestão para o seguinte)
+
+// Ordem cronológica dos eventos (minuto, compensação, segundo e, no mesmo instante, a ordem de registo).
+// Os titulares e suplentes são do minuto 0, por isso vêm sempre primeiro.
+const ordemTempo = (a, b) =>
+  (a.minuto ?? 0) - (b.minuto ?? 0) || (a.minuto_extra ?? 0) - (b.minuto_extra ?? 0) || (a.segundo ?? 0) - (b.segundo ?? 0) || a.id_evento - b.id_evento;
+// Eventos até um minuto (inclusive), para saber quem estava em campo nesse momento.
+const ateMinuto = (min) => (ev) =>
+  !min || min.minuto == null || (ev.minuto ?? 0) < min.minuto || ((ev.minuto ?? 0) === min.minuto && (ev.minuto_extra ?? 0) <= (min.minuto_extra ?? 0));
 
 // ---------- Cronómetro ----------
 // relogio = { periodo: 1 | "intervalo" | 2 | "fim", aCorrer, inicioMs, acumulado }
@@ -58,11 +69,14 @@ function minutoBase() {
 function minutoAtual() {
   const r = jogo.relogio;
   const dur = jogo.duracao_parte;
-  if (!r || r.periodo === "intervalo") return { minuto: dur, minuto_extra: null };
+  if (!r || r.manual || r.periodo === "intervalo") return { minuto: r?.periodo === "intervalo" ? dur : 2 * dur, minuto_extra: null };
   if (r.periodo === "fim") return { minuto: 2 * dur, minuto_extra: null };
-  const m = Math.floor(msDecorridos() / 60000) + 1;
-  if (m > dur) return { minuto: minutoBase() + dur, minuto_extra: m - dur };
-  return { minuto: minutoBase() + m, minuto_extra: null };
+  // Os segundos não aparecem na app, mas ficam guardados com o evento.
+  const ms = msDecorridos();
+  const m = Math.floor(ms / 60000) + 1;
+  const segundo = Math.floor(ms / 1000) % 60;
+  if (m > dur) return { minuto: minutoBase() + dur, minuto_extra: m - dur, segundo };
+  return { minuto: minutoBase() + m, minuto_extra: null, segundo };
 }
 
 function mmss(ms) {
@@ -76,6 +90,11 @@ function desenharRelogio() {
   if (jogo.modo !== "detalhado" || !r) {
     periodoEl.textContent = "Terminado";
     relogioEl.hidden = true;
+    return;
+  }
+  if (r.manual) {
+    relogioEl.hidden = true;
+    periodoEl.textContent = ao_vivo() ? "Registo depois do jogo" : "Terminado";
     return;
   }
   relogioEl.hidden = false;
@@ -140,6 +159,10 @@ function desenharControlos() {
     return;
   }
   const botoes = [];
+  if (r.manual) {
+    controlos.replaceChildren(botaoControlo("Terminar o registo", "primario", abrirFim, "Acabar de registar este jogo"));
+    return;
+  }
   if (r.periodo === "intervalo") {
     botoes.push(botaoControlo("▶ Começar 2ª parte", "primario", segundaParte));
     botoes.push(botaoControlo("Fim de jogo", "secundario", abrirFim));
@@ -162,13 +185,13 @@ function nomeJogador(id) {
 }
 
 // Percorre os eventos pela ordem em que foram registados.
-function onze() {
+function onze(min = null) {
   const emCampo = new Map(); // id -> posição
   const expulsos = new Set();
   const amarelos = new Map(); // id -> nº de amarelos
   const convocados = new Set(); // titulares, suplentes e quem entrou
   let temSuplentes = false;
-  const ordem = [...eventos].sort((a, b) => a.id_evento - b.id_evento);
+  const ordem = eventos.filter(ateMinuto(min)).sort(ordemTempo);
   for (const ev of ordem) {
     if (ev.equipa !== "nossa") continue;
     if (ev.tipo === "titular" && ev.participante1 != null) {
@@ -205,7 +228,7 @@ function historias() {
     if (!h.has(id)) h.set(id, { saidas: [], entradas: [], amarelos: 0, vermelho: null, golos: 0, assistencias: 0 });
     return h.get(id);
   };
-  const ordem = [...eventos].sort((a, b) => a.id_evento - b.id_evento);
+  const ordem = [...eventos].sort(ordemTempo);
   for (const ev of ordem) {
     if (ev.equipa !== "nossa") continue;
     const min = textoMinuto(ev);
@@ -470,10 +493,14 @@ function desenharCronologia() {
   let lista = eventos.filter((ev) => ev.tipo !== "titular" && ev.tipo !== "suplente");
   // Depois do jogo, a cronologia mostra só o essencial: golos, penáltis e cartões.
   if (!ao_vivo()) lista = lista.filter((ev) => ["golo", "autogolo", "penalti", "amarelo", "encarnado", "substituicao", "intervalo", "fim_jogo"].includes(ev.tipo));
-  // Ao vivo, o evento mais recente aparece em cima.
-  if (ao_vivo()) lista = [...lista].reverse();
+  // Ao vivo, o evento mais recente aparece em cima. No registo depois do jogo, pela ordem do jogo.
+  if (ao_vivo() && !manual()) lista = [...lista].reverse();
   estadoCronologia.hidden = lista.length > 0;
-  estadoCronologia.textContent = ao_vivo() ? "Ainda não há eventos. Usa os botões acima para registar." : "Sem eventos registados.";
+  estadoCronologia.textContent = ao_vivo()
+    ? manual()
+      ? "Ainda não há eventos. Usa os botões acima para registar o que aconteceu no jogo, com o minuto de cada um."
+      : "Ainda não há eventos. Usa os botões acima para registar."
+    : "Sem eventos registados.";
   cronologia.style.setProperty("--cor-nossa", equipa.cor_principal);
   cronologia.style.setProperty("--cor-adv", jogo.cor_principal_adversario);
   cronologia.replaceChildren(
@@ -505,6 +532,9 @@ const BOTOES = ["golo", "remate", "canto", "falta", "amarelo", "encarnado", "sub
 function desenharBotoes() {
   painelAcoes.hidden = !ao_vivo();
   if (painelAcoes.hidden) return;
+  $("dica-jogo").textContent = manual()
+    ? "Escreve o minuto de cada evento. A lista de jogadores mostra quem estava em campo nesse minuto."
+    : "Os eventos ficam no minuto do cronómetro. Podes mudar o minuto antes de escolher o jogador.";
   $("nome-acoes-nossa").textContent = equipa.nome_equipa;
   $("nome-acoes-adv").textContent = jogo.nome_adversario;
   for (const coluna of painelAcoes.querySelectorAll(".coluna-acoes")) {
@@ -526,8 +556,8 @@ function desenharBotoes() {
 }
 
 // Perguntas a fazer para cada evento (só os jogadores do nosso plantel são conhecidos).
-function passosEvento(tipo, lado) {
-  const { emCampo, banco } = onze();
+function passosEvento(tipo, lado, min = null) {
+  const { emCampo, banco } = onze(min);
   const emCampoJ = [...emCampo.keys()].map((id) => jogadores.get(id)).filter(Boolean);
   const todos = [...emCampoJ, ...banco];
   // Penálti: primeiro o resultado (golo, falhado, defendido).
@@ -579,22 +609,34 @@ const btnSaltar = $("btn-saltar-evento");
 const erroEvento = $("erro-evento");
 let pedido = null; // { tipo, lado, passos, indice, valores }
 
+// No jogo "in depth" há sempre a janela, para escrever o minuto (mesmo nos eventos sem perguntas).
+const PASSO_SO_MINUTO = { campo: "_", pergunta: "Em que minuto?", textos: [{ valor: null, texto: "Registar" }] };
+
 async function registar(tipo, lado) {
-  const min = minutoAtual();
-  const passos = passosEvento(tipo, lado);
+  const min = manual() ? { minuto: ultimoMinutoManual?.minuto ?? null, minuto_extra: ultimoMinutoManual?.minuto_extra ?? null } : minutoAtual();
+  let passos = passosEvento(tipo, lado, manual() ? min : null);
   if (!passos.length) {
-    await gravar({ tipo, equipa: lado, ...min });
-    return;
+    if (!manual()) {
+      await gravar({ tipo, equipa: lado, ...min });
+      return;
+    }
+    passos = [PASSO_SO_MINUTO];
   }
-  pedido = { tipo, lado, passos, indice: 0, valores: {} };
+  pedido = { tipo, lado, passos, indice: 0, valores: {}, min };
   $("titulo-evento").textContent = `${t(TIPOS[tipo].nome)} · ${lado === "nossa" ? equipa.nome_equipa : jogo.nome_adversario}`;
-  inputMinuto.value = textoMinuto(min).replace("'", "");
+  inputMinuto.value = min.minuto == null ? "" : textoMinuto(min).replace("'", "");
+  minutoListado = min.minuto != null ? `${min.minuto}+${min.minuto_extra ?? 0}` : "";
   erroEvento.hidden = true;
   mostrarPasso();
   dialogoEvento.showModal();
 }
 
 function mostrarPasso() {
+  // "In depth": os jogadores a escolher são os que estavam em campo no minuto escrito.
+  if (manual() && pedido.passos[0] !== PASSO_SO_MINUTO) {
+    const min = lerMinuto(inputMinuto.value);
+    pedido.passos = passosEvento(pedido.tipo, pedido.lado, min?.minuto != null ? min : null);
+  }
   const passo = pedido.passos[pedido.indice];
   $("pergunta-evento").textContent = passo.pergunta;
   if (passo.textos) {
@@ -645,19 +687,35 @@ async function escolher(valor) {
     return;
   }
   const { tipo, lado, valores } = pedido;
+  delete valores._;
+  // O segundo do cronómetro só vale se o minuto não foi mudado à mão.
+  const mesmo = pedido.min.minuto === min.minuto && (pedido.min.minuto_extra ?? null) === (min.minuto_extra ?? null);
+  const segundo = mesmo ? pedido.min.segundo ?? null : null;
   dialogoEvento.close();
   pedido = null;
-  await gravar({ tipo, equipa: lado, ...valores, ...min });
+  if (manual()) ultimoMinutoManual = min;
+  await gravar({ tipo, equipa: lado, ...valores, ...min, segundo });
 }
 
 btnSaltar.addEventListener("click", () => escolher(null));
+// "In depth": ao escrever o minuto, a lista passa a ter quem estava em campo nesse minuto
+// (enquanto se escreve, para não mudar a lista no momento em que se toca num jogador).
+let minutoListado = "";
+inputMinuto.addEventListener("input", () => {
+  if (!pedido || !manual()) return;
+  const min = lerMinuto(inputMinuto.value);
+  const chave = min?.minuto != null ? `${min.minuto}+${min.minuto_extra ?? 0}` : "";
+  if (chave === minutoListado) return;
+  minutoListado = chave;
+  mostrarPasso();
+});
 $("btn-cancelar-evento").addEventListener("click", () => dialogoEvento.close());
 $("form-evento").addEventListener("submit", (e) => e.preventDefault());
 
 async function gravar(ev) {
   ev.id_jogo = jogo.game_id;
   if (ev.tipo === "substituicao" && ev.participante1 != null) {
-    ev.posicao = onze().emCampo.get(ev.participante1) || null;
+    ev.posicao = onze(manual() ? ev : null).emCampo.get(ev.participante1) || null;
   }
   await adicionarEvento(ev);
   // Segundo amarelo: o jogador é expulso.
@@ -703,6 +761,11 @@ $("form-fim").addEventListener("submit", async (e) => {
     }
   }
   const min = minutoAtual();
+  if (manual()) {
+    // O fim fica depois do último evento registado (pode haver compensação).
+    const ultimo = [...eventos].sort(ordemTempo).pop();
+    if (ultimo && ordemTempo(ultimo, { ...min, id_evento: Infinity }) > 0) Object.assign(min, { minuto: ultimo.minuto, minuto_extra: ultimo.minuto_extra });
+  }
   await adicionarEvento({ id_jogo: jogo.game_id, tipo: "fim_jogo", ...min });
   await guardarRelogio(jogo.game_id, { periodo: "fim", aCorrer: false, inicioMs: null, acumulado: 0 });
   await terminarJogo(jogo.game_id, pen);
@@ -749,6 +812,7 @@ function desenharTudo() {
 
 export function mostrarJogo(game_id) {
   sairJogo();
+  ultimoMinutoManual = null;
   jogo = obterJogo(game_id);
   if (!jogo) {
     location.hash = "#/";
