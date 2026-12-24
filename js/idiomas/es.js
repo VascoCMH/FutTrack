@@ -611,4 +611,9 @@ export default {
   "O link do email já expirou ou já foi usado. Pede outro.": "El enlace del email ha caducado o ya se usó. Pide otro.",
   "A ligação ao servidor está a demorar. Tenta outra vez.": "La conexión con el servidor está tardando. Inténtalo otra vez.",
   "A sessão terminou. Sai da conta e volta a entrar.": "La sesión ha terminado. Cierra sesión y vuelve a entrar.",
+  "Versão {x}": "Versión {x}",
+  "Atualizar": "Actualizar",
+  "Agora não": "Ahora no",
+  "Há uma versão nova do FutTrack ({x}).": "Hay una versión nueva de FutTrack ({x}).",
+  "A atualizar…": "Actualizando…",
 };

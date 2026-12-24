@@ -199,3 +199,10 @@ As imagens (logotipos e fotos) ficam na tabela `imagens`, dentro do ficheiro SQL
 - `.github/workflows/apps.yml`: compila as apps
 - `manifest.webmanifest`, `icons/`: instalação como app
 - `vendor/`: sql.js 1.17.0 (licença MIT)
+
+## Versões e atualizações das apps
+
+1. **Chaves (uma vez só, no teu PC):** `npm ci` e depois `npm run chaves`. Cria a pasta `FutTrack-chaves` na tua pasta pessoal, com a chave do Android, a das atualizações do Windows e um `LEIA-ME.txt` com os 4 segredos a criar no GitHub (Settings → Secrets and variables → Actions). A chave pública das atualizações vai para `plugins.updater.pubkey` em `src-tauri/tauri.conf.json`. **Guarda uma cópia da pasta:** sem a chave do Android, as apps instaladas deixam de se poder atualizar.
+2. **Publicar uma versão:** no GitHub, Releases → Draft a new release → etiqueta nova (ex.: `v1.1.0`) → Publish. O GitHub Actions compila as duas apps com esse número e anexa à release o `FutTrack-instalar.exe`, o `FutTrack.apk` e o `latest.json`.
+3. **As apps instaladas** veem a release ao abrir (no máximo de 6 em 6 horas, `js/atualizacoes.js`): no Windows, "Atualizar" instala e reabre a app; no Android, o botão descarrega o APK e o Android pede para confirmar a instalação. A versão aparece na página inicial (`js/versao.js`, preenchido a partir do `package.json` ao compilar).
+

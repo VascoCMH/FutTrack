@@ -2331,3 +2331,8 @@ body.a-arrastar, body.a-arrastar * { cursor: grabbing !important; user-select: n
 .idioma-app { display: inline-flex; align-items: center; gap: 6px; padding: 0 4px 0 10px; border: 1px solid var(--linha); border-radius: 999px; color: var(--texto-suave); background: var(--superficie-2); }
 .idioma-app select { border: 0; background: transparent; color: var(--texto); font: inherit; font-size: 13px; font-weight: 700; padding: 7px 4px; cursor: pointer; }
 .idioma-app select option { background: var(--superficie); color: var(--texto); }
+
+/* Versão e aviso de atualização */
+.versao-app { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--texto-suave); }
+.aviso-atualizacao { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); padding: 10px 10px 10px 16px; border: 1px solid var(--destaque); border-radius: 14px; background: var(--superficie); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); font-size: 14px; }
+.aviso-atualizacao .fechar-aviso { border: 0; background: none; color: var(--texto-suave); font-size: 22px; line-height: 1; cursor: pointer; padding: 2px 6px; }

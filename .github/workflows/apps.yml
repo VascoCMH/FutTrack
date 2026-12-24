@@ -1,6 +1,8 @@
 # Compila as apps do FutTrack: instalador de Windows (Tauri) e APK de Android (Capacitor).
 # - Em cada push para o main e em cada pull request: os ficheiros ficam em "Artifacts" na página da execução.
-# - Ao publicar uma release no GitHub (ex.: v1.1.0): os ficheiros são anexados à release.
+# - Ao publicar uma release no GitHub (ex.: v1.1.0): os ficheiros são anexados à release, com o
+#   latest.json que as apps de Windows instaladas leem para se atualizarem. As de Android veem a
+#   release na API do GitHub e avisam (js/atualizacoes.js).
 name: Apps
 
 on:
@@ -38,10 +40,27 @@ jobs:
         shell: bash
         run: npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"
       - name: Compilar
-        run: npm run app:windows
+        shell: bash
+        env:
+          # Chave que assina as atualizações (ver scripts/gerar-chaves.mjs). Sem ela, a app compila
+          # na mesma, mas as apps instaladas não se atualizam sozinhas para esta versão.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            npx tauri build --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          else
+            echo "::warning::Sem chave das atualizações (segredo TAURI_SIGNING_PRIVATE_KEY): esta versão não chega às apps instaladas por atualização automática."
+            npm run app:windows
+          fi
       - name: Juntar o instalador
         shell: bash
-        run: cp src-tauri/target/release/bundle/nsis/*-setup.exe FutTrack-instalar.exe
+        run: |
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe FutTrack-instalar.exe
+          SIG=$(ls src-tauri/target/release/bundle/nsis/*-setup.exe.sig 2>/dev/null | head -1 || true)
+          if [ -n "$SIG" ] && [ "${{ github.event_name }}" = "release" ]; then
+            node scripts/latest-json.mjs "$SIG" "$GITHUB_REF_NAME"
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: FutTrack-Windows
@@ -50,7 +69,10 @@ jobs:
         if: github.event_name == 'release'
         uses: softprops/action-gh-release@v3
         with:
-          files: FutTrack-instalar.exe
+          files: |
+            FutTrack-instalar.exe
+            latest.json
+          fail_on_unmatched_files: false
 
   android:
     name: Android
