@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 // Funções partilhadas entre ecrãs.
 
 export function iniciais(nome) {
@@ -86,7 +87,7 @@ export function el(tag, props = {}, ...filhos) {
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 export function formatarData(iso) {
   const [a, m, d] = iso.split("-").map(Number);
-  return { dia: String(d).padStart(2, "0"), mes: MESES[m - 1], ano: String(a) };
+  return { dia: String(d).padStart(2, "0"), mes: t(`${MESES[m - 1]}@mes`), ano: String(a) };
 }
 
 export function hojeISO() {

@@ -2326,3 +2326,8 @@ body.a-arrastar, body.a-arrastar * { cursor: grabbing !important; user-select: n
   .fixo .resultados-habitual .lista-jogos { flex: 1 1 auto; min-height: 0; overflow: hidden; }
 }
 .lista-onze-habitual li { grid-template-columns: 92px minmax(0, 1fr); }
+
+/* Idioma (página inicial) */
+.idioma-app { display: inline-flex; align-items: center; gap: 6px; padding: 0 4px 0 10px; border: 1px solid var(--linha); border-radius: 999px; color: var(--texto-suave); background: var(--superficie-2); }
+.idioma-app select { border: 0; background: transparent; color: var(--texto); font: inherit; font-size: 13px; font-weight: 700; padding: 7px 4px; cursor: pointer; }
+.idioma-app select option { background: var(--superficie); color: var(--texto); }

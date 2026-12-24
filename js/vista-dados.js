@@ -1,6 +1,7 @@
 // Página inicial: onde estão os dados, e cópias de segurança (guardar e abrir).
 import { exportarCopia, lerCopia, importarCopia } from "./db.js";
 import { plataforma, ondeEstaoOsDados } from "./armazenamento.js";
+import { IDIOMAS, idioma, mudarIdioma, t } from "./i18n.js";
 
 const local = document.getElementById("local-dados");
 const msg = document.getElementById("msg-dados");
@@ -8,7 +9,7 @@ const btnExportar = document.getElementById("btn-exportar");
 const btnImportar = document.getElementById("btn-importar");
 const ficheiro = document.getElementById("ficheiro-importar");
 
-const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const plural = (n, um, varios) => `${n} ${t(n === 1 ? um : varios)}`;
 
 function aviso(texto, erro = false) {
   msg.textContent = texto;
@@ -16,6 +17,10 @@ function aviso(texto, erro = false) {
 }
 
 export async function iniciarDados() {
+  const selIdioma = document.getElementById("sel-idioma");
+  for (const [id, nome] of Object.entries(IDIOMAS)) selIdioma.append(new Option(nome, id, false, id === idioma));
+  selIdioma.addEventListener("change", () => mudarIdioma(selIdioma.value));
+
   if (plataforma === "windows") {
     local.textContent = `Gravados automaticamente em ${await ondeEstaoOsDados()}. Há também uma cópia por dia na pasta Cópias, ao lado (ficam as últimas 7).`;
   } else if (plataforma === "android") {
@@ -44,7 +49,7 @@ export async function iniciarDados() {
     try {
       const bytes = new Uint8Array(await f.arrayBuffer());
       const r = lerCopia(bytes);
-      const resumo = `${plural(r.equipas, "equipa", "equipas")}, ${plural(r.jogadores, "jogador", "jogadores")} e ${plural(r.jogos, "jogo", "jogos")}`;
+      const resumo = `${plural(r.equipas, "equipa", "equipas")}, ${plural(r.jogadores, "jogador", "jogadores")} ${t("e@lista")} ${plural(r.jogos, "jogo", "jogos")}`;
       if (!confirm(`A cópia "${f.name}" tem ${resumo}.\n\nOs dados atuais vão ser substituídos por esta cópia. Continuar?`)) return;
       await importarCopia(bytes);
       location.hash = "#/";

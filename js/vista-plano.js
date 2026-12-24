@@ -14,6 +14,7 @@ import { nomeMostrado } from "./vista-plantel.js";
 import { LUGARES, lugar as lugarNum, lugarParaPosicao } from "./lugares.js";
 import { nomePosicao } from "./posicoes.js";
 import { nivelNaPosicao } from "./campo-onze.js";
+import { t, pos } from "./i18n.js";
 
 const MAX = 11;
 const MAX_FUNCAO = 300;
@@ -194,7 +195,7 @@ function desenharLista() {
         camisolaJogador(equipa, j),
         el("span", { class: "nome-chip" }, nomeMostrado(j)),
         linha
-          ? el("span", { class: "pos-chip" }, `${lugarNum(linha.com).pos} · ${lugarNum(linha.sem).pos}`)
+          ? el("span", { class: "pos-chip" }, `${pos(lugarNum(linha.com).pos)} · ${pos(lugarNum(linha.sem).pos)}`)
           : el("span", { class: "pos-chip fora" }, "fora")
       );
       li.tabIndex = 0;
@@ -396,7 +397,7 @@ function desenharNome() {
   const atual = linhasAtuais();
   const a = assinatura(atual);
   const usada = taticasUsadas(equipa.team_id).find((t) => t.assinatura === a);
-  nomeEl.textContent = nomeTatica(atual, listarTaticasPerfil()) + (usada ? ` · ${usada.jogos.length} ${usada.jogos.length === 1 ? "jogo" : "jogos"}` : "");
+  nomeEl.textContent = nomeTatica(atual, listarTaticasPerfil()) + (usada ? " · " + t(usada.jogos.length === 1 ? "{n} jogo" : "{n} jogos", { n: usada.jogos.length }) : "");
 }
 
 // Pequenos campos com os lugares (com e sem bola), para reconhecer a tática numa lista.
@@ -422,7 +423,7 @@ export function balanco(jogos) {
     else if (g.golos_nossos < g.golos_adversario) d++;
     else e++;
   }
-  return `${jogos.length} ${jogos.length === 1 ? "jogo" : "jogos"} · ${v}V ${e}E ${d}D`;
+  return `${t(jogos.length === 1 ? "{n} jogo" : "{n} jogos", { n: jogos.length })} · ${v}${t("V@sigla")} ${e}${t("E@sigla")} ${d}${t("D@sigla")}`;
 }
 
 const dataCurta = (d) => (d ? d.split("-").reverse().slice(0, 2).join("/") : "");
@@ -485,25 +486,25 @@ function desenharTaticas() {
 
   $("lista-taticas-perfil").replaceChildren(
     ...(guardadas.length
-      ? guardadas.map((t) => {
-          const a = assinatura(t.linhas);
+      ? guardadas.map((tg) => {
+          const a = assinatura(tg.linhas);
           const jogos = usadas.find((u) => u.assinatura === a)?.jogos || [];
           return el(
             "li",
             { class: "item-tatica" },
-            miniCampos(t.linhas),
+            miniCampos(tg.linhas),
             el("div", { class: "info-tatica" },
-              el("strong", {}, t.nome, marca(a)),
-              el("span", {}, descricao(t.linhas)),
-              el("span", {}, jogos.length ? `Nesta equipa: ${balanco(jogos)}` : "Ainda não usada nesta equipa")),
+              el("strong", {}, tg.nome, marca(a)),
+              el("span", {}, descricao(tg.linhas)),
+              el("span", {}, jogos.length ? `${t("Nesta equipa:")} ${balanco(jogos)}` : "Ainda não usada nesta equipa")),
             el("div", { class: "botoes-tatica" },
               botao("Carregar", "primario", () => {
-                const novas = aplicarModelo(t.linhas, linhasAtuais(), plantel, nivelNaPosicao);
-                if (substituir(novas, t.nome)) dialogoTaticas.close();
+                const novas = aplicarModelo(tg.linhas, linhasAtuais(), plantel, nivelNaPosicao);
+                if (substituir(novas, tg.nome)) dialogoTaticas.close();
               }),
               botao("Apagar", "secundario", async () => {
-                if (!confirm(`Apagar a tática «${t.nome}»? Os jogos em que foi usada não mudam.`)) return;
-                await apagarTaticaPerfil(t.id_tatica);
+                if (!confirm(`Apagar a tática «${tg.nome}»? Os jogos em que foi usada não mudam.`)) return;
+                await apagarTaticaPerfil(tg.id_tatica);
                 desenharTaticas();
                 desenharNome();
               }))
@@ -527,7 +528,7 @@ function desenharTaticas() {
                 el("summary", {}, "Ver jogos"),
                 el("ul", {}, ...u.jogos.map((g) =>
                   el("li", {}, el("a", { href: `#/jogo/${g.game_id}` },
-                    `${dataCurta(g.data)} · ${g.nome_adversario}${g.local === "fora" ? " (fora)" : ""} · ${g.golos_nossos}-${g.golos_adversario}${g.estado === "terminado" ? "" : " (a decorrer)"}`)))))),
+                    `${dataCurta(g.data)} · ${g.nome_adversario}${g.local === "fora" ? t(" (fora)") : ""} · ${g.golos_nossos}-${g.golos_adversario}${g.estado === "terminado" ? "" : t(" (a decorrer)")}`)))))),
             el("div", { class: "botoes-tatica" },
               botao("Carregar", "primario", () => {
                 if (substituir(u.linhas, nome)) dialogoTaticas.close();

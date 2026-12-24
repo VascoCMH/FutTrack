@@ -26,6 +26,7 @@ import { nivelNaPosicao } from "./campo-onze.js";
 import { nomeTatica, aplicarModelo } from "./taticas.js";
 import { lugar as lugarNum, lugarParaPosicao } from "./lugares.js";
 import { lerMinuto } from "./eventos.js";
+import { t } from "./i18n.js";
 
 const urls = new UrlsImagens();
 let equipaAtual = null;
@@ -58,9 +59,9 @@ const NOMES_RESULTADO = { v: "Vitória", e: "Empate", d: "Derrota" };
 
 function bola(jogo) {
   const r = resultado(jogo);
-  let titulo = NOMES_RESULTADO[r];
+  let titulo = t(NOMES_RESULTADO[r]);
   if (jogo.penaltis_nossos != null) {
-    titulo += ganhouPenaltis(jogo) === "nos" ? " (ganhou nos penáltis)" : " (perdeu nos penáltis)";
+    titulo += t(ganhouPenaltis(jogo) === "nos" ? " (ganhou nos penáltis)" : " (perdeu nos penáltis)");
   }
   return el("span", { class: `bola ${r}`, title: titulo, role: "img", "aria-label": titulo });
 }
@@ -137,8 +138,8 @@ export function linhaJogo(jogo, equipa, clicavel = false) {
   );
 
   const d = formatarData(jogo.data);
-  const LOCAIS = { casa: ["C", "Casa"], fora: ["F", "Fora"], neutro: ["N", "Campo neutro"] };
-  const [letra, local] = LOCAIS[jogo.local];
+  const LOCAIS = { casa: ["C@local", "Casa"], fora: ["F@local", "Fora"], neutro: ["N@local", "Campo neutro"] };
+  const [letra, local] = LOCAIS[jogo.local].map((x) => t(x));
 
   const li = el(
     "li",
@@ -278,14 +279,14 @@ function desenharJogos() {
   const r = resumoJogos(equipa.team_id);
   const dg = r.marcados - r.sofridos;
   const numeros = [
-    ["J", r.jogos, "Jogos"],
-    ["V", r.vitorias, "Vitórias"],
-    ["E", r.empates, "Empates"],
-    ["D", r.derrotas, "Derrotas"],
-    ["GM", r.marcados, "Golos marcados"],
-    ["GS", r.sofridos, "Golos sofridos"],
-    ["DG", dg > 0 ? `+${dg}` : `${dg}`, "Diferença de golos"],
-  ];
+    ["J@sigla", r.jogos, "Jogos"],
+    ["V@sigla", r.vitorias, "Vitórias"],
+    ["E@sigla", r.empates, "Empates"],
+    ["D@sigla", r.derrotas, "Derrotas"],
+    ["GM@sigla", r.marcados, "Golos marcados"],
+    ["GS@sigla", r.sofridos, "Golos sofridos"],
+    ["DG@sigla", dg > 0 ? `+${dg}` : `${dg}`, "Diferença de golos"],
+  ].map(([s, v, ti]) => [t(s), v, t(ti)]);
   resumoNumeros.replaceChildren(
     ...numeros.map(([sigla, valor, titulo]) =>
       el("div", { class: "numero", title: titulo }, el("span", { class: "valor" }, `${valor}`), el("span", { class: "sigla" }, sigla))
@@ -303,10 +304,10 @@ document.getElementById("btn-apagar-equipa").addEventListener("click", async () 
   if (!equipa) return;
   const jogos = listarJogos(equipa.team_id).length;
   const jogadores = listarJogadores(equipa.team_id).length;
-  const aviso =
-    `Apagar a equipa "${equipa.nome_equipa}"?\n\n` +
-    `Também são apagados os ${jogadores} jogadores, os ${jogos} jogos, a tática e o quadro tático desta equipa. ` +
-    "Isto não se pode desfazer (a não ser que tenhas uma cópia guardada).";
+  const aviso = t(
+    'Apagar a equipa "{x}"?\n\nTambém são apagados os {n} jogadores, os {n2} jogos, a tática e o quadro tático desta equipa. Isto não se pode desfazer (a não ser que tenhas uma cópia guardada).',
+    { x: equipa.nome_equipa, n: jogadores, n2: jogos }
+  );
   if (!confirm(aviso)) return;
   await apagarEquipa(equipa.team_id);
   location.hash = "#/";

@@ -17,6 +17,7 @@ import { campoOnze, lugaresTitulares } from "./campo-onze.js";
 import { nomeTatica } from "./taticas.js";
 import { lugar as lugarNum } from "./lugares.js";
 import { listarTaticasPerfil } from "./db.js";
+import { t } from "./i18n.js";
 
 let jogo = null;
 let equipa = null;
@@ -228,16 +229,16 @@ function simbolosJogador(id, h, mostrarEntrada = false) {
   const sim = [];
   if (mostrarEntrada) {
     for (const e of x.entradas) {
-      sim.push(el("span", { class: "sim entrou", title: `Entrou${e.min ? " aos " + e.min : ""}${e.outro != null ? " para o lugar de " + nomeJogador(e.outro) : ""}` }, `▲${e.min ? " " + e.min : ""}`));
+      sim.push(el("span", { class: "sim entrou", title: t("Entrou") + (e.min ? t(" aos {x}", { x: e.min }) : "") + (e.outro != null ? t(" para o lugar de {x}", { x: nomeJogador(e.outro) }) : "") }, `▲${e.min ? " " + e.min : ""}`));
     }
   }
   for (const s of x.saidas) {
-    sim.push(el("span", { class: "sim saiu", title: `Saiu${s.min ? " aos " + s.min : ""}${s.outro != null ? "; entrou " + nomeJogador(s.outro) : ""}` }, `▼${s.min ? " " + s.min : ""}`));
+    sim.push(el("span", { class: "sim saiu", title: t("Saiu") + (s.min ? t(" aos {x}", { x: s.min }) : "") + (s.outro != null ? t("; entrou {x}", { x: nomeJogador(s.outro) }) : "") }, `▼${s.min ? " " + s.min : ""}`));
   }
   if (x.amarelos && !x.vermelho) sim.push(el("span", { class: "cartao-mini amarelo", title: "Amarelo" }));
   if (x.vermelho) {
     if (x.amarelos >= 2) sim.push(el("span", { class: "cartao-mini amarelo", title: "Segundo amarelo" }));
-    sim.push(el("span", { class: "cartao-mini encarnado", title: `Expulso${x.vermelho !== "?" ? " aos " + x.vermelho : ""}` }));
+    sim.push(el("span", { class: "cartao-mini encarnado", title: t("Expulso") + (x.vermelho !== "?" ? t(" aos {x}", { x: x.vermelho }) : "") }));
   }
   return sim;
 }
@@ -301,7 +302,7 @@ function desenharOnze() {
   $("titulo-onze").textContent = `Onze inicial (${lugares.length})`;
   const comLugar = titulares.filter((t) => t.lugar != null);
   $("nome-tatica-jogo").textContent = comLugar.length
-    ? `Tática: ${nomeTatica(comLugar.map((t) => ({ com: t.lugar, sem: t.lugar_sem_bola ?? t.lugar })), listarTaticasPerfil())}`
+    ? `${t("Tática:")} ${nomeTatica(comLugar.map((t) => ({ com: t.lugar, sem: t.lugar_sem_bola ?? t.lugar })), listarTaticasPerfil())}`
     : "";
   document.querySelector(".abas-onze-jogo").hidden = !comLugar.length;
   emCampoEl.replaceChildren(
@@ -371,7 +372,7 @@ function desenharPlacar() {
   );
   const d = formatarData(jogo.data);
   const LOCAIS = { casa: "Casa", fora: "Fora", neutro: "Campo neutro" };
-  $("meta-jogo").textContent = `${jogo.competicao} · ${d.dia} ${d.mes} ${d.ano} · ${LOCAIS[jogo.local]}${ao_vivo() ? "" : " · Terminado"}`;
+  $("meta-jogo").textContent = `${jogo.competicao} · ${d.dia} ${d.mes} ${d.ano} · ${t(LOCAIS[jogo.local])}${ao_vivo() ? "" : " · " + t("Terminado")}`;
 }
 
 // ---------- Estatísticas ----------
@@ -431,36 +432,36 @@ function textoEvento(ev) {
   const sec = (t) => el("span", { class: "secundario" }, t);
   switch (ev.tipo) {
     case "golo":
-      return [el("strong", {}, p1 ? `Golo! ${p1}` : `Golo · ${nomeEquipa}`), nossa && p2 ? sec(`Assistência: ${p2}`) : null];
+      return [el("strong", {}, p1 ? t("Golo! {x}", { x: p1 }) : `${t("Golo")} · ${nomeEquipa}`), nossa && p2 ? sec(t("Assistência: {x}", { x: p2 })) : null];
     case "autogolo":
-      return [el("strong", {}, `Autogolo${p1 ? " de " + p1 : ""}`), sec(`${nomeEquipa} marca na própria baliza`)];
+      return [el("strong", {}, p1 ? t("Autogolo de {x}", { x: p1 }) : t("Autogolo")), sec(t("{x} marca na própria baliza", { x: nomeEquipa }))];
     case "substituicao":
-      if (!nossa) return [`Substituição · ${nomeEquipa}`];
+      if (!nossa) return [`${t("Substituição")} · ${nomeEquipa}`];
       return [
         el("span", { class: "entra" }, `▲ ${p2 || "?"}`),
         el("span", { class: "sai" }, `▼ ${p1 || "?"}`),
       ];
     case "falta":
-      if (nossa) return [`Falta${p1 ? " de " + p1 : ` · ${nomeEquipa}`}`];
+      if (nossa) return [p1 ? t("Falta de {x}", { x: p1 }) : `${t("Falta")} · ${nomeEquipa}`];
       return [`Falta · ${nomeEquipa}`, p2 ? sec(`sobre ${p2}`) : null];
     case "penalti": {
-      const res = { golo: "marcado", falhado: "falhado", defendido: "defendido" }[ev.resultado] || "";
-      const titulo = `Penálti ${res}${nossa && p1 ? " · " + p1 : nossa ? "" : " · " + nomeEquipa}`;
+      const res = { golo: "Penálti marcado", falhado: "Penálti falhado", defendido: "Penálti defendido" }[ev.resultado] || "Penálti";
+      const titulo = `${t(res)}${nossa && p1 ? " · " + p1 : nossa ? "" : " · " + nomeEquipa}`;
       return [
         ev.resultado === "golo" ? el("strong", {}, titulo) : titulo,
-        p2 ? sec(nossa ? `sofrido por ${p2}` : `cometido por ${p2}`) : null,
+        p2 ? sec(t(nossa ? "sofrido por {x}" : "cometido por {x}", { x: p2 })) : null,
       ];
     }
     case "remate": {
-      const onde = ev.resultado === "baliza" ? " à baliza" : ev.resultado === "fora" ? " para fora" : "";
-      return [p1 ? `Remate${onde} · ${p1}` : `Remate${onde} · ${nomeEquipa}`];
+      const onde = ev.resultado === "baliza" ? "Remate à baliza" : ev.resultado === "fora" ? "Remate para fora" : "Remate";
+      return [`${t(onde)} · ${p1 || nomeEquipa}`];
     }
     case "intervalo":
     case "fim_jogo":
       return [el("strong", {}, TIPOS[ev.tipo].nome)];
     default: {
-      const nome = TIPOS[ev.tipo].nome;
-      return [p1 ? `${nome} · ${p1}` : `${nome} · ${nomeEquipa}`];
+      const nome = t(`${TIPOS[ev.tipo].nome}@evento`);
+      return [`${nome} · ${p1 || nomeEquipa}`];
     }
   }
 }
@@ -513,7 +514,7 @@ function desenharBotoes() {
       ...BOTOES.map((tipo) => {
         const b = el(
           "button",
-          { type: "button", class: `botao-evento tipo-${tipo}`, title: `${TIPOS[tipo].nome} · ${lado === "nossa" ? equipa.nome_equipa : jogo.nome_adversario}` },
+          { type: "button", class: `botao-evento tipo-${tipo}`, title: `${t(TIPOS[tipo].nome)} · ${lado === "nossa" ? equipa.nome_equipa : jogo.nome_adversario}` },
           iconeEvento(tipo),
           el("span", {}, tipo === "substituicao" ? "Subst." : TIPOS[tipo].nome)
         );
@@ -586,7 +587,7 @@ async function registar(tipo, lado) {
     return;
   }
   pedido = { tipo, lado, passos, indice: 0, valores: {} };
-  $("titulo-evento").textContent = `${TIPOS[tipo].nome} · ${lado === "nossa" ? equipa.nome_equipa : jogo.nome_adversario}`;
+  $("titulo-evento").textContent = `${t(TIPOS[tipo].nome)} · ${lado === "nossa" ? equipa.nome_equipa : jogo.nome_adversario}`;
   inputMinuto.value = textoMinuto(min).replace("'", "");
   erroEvento.hidden = true;
   mostrarPasso();
@@ -679,7 +680,7 @@ const fimComPen = $("fim-com-penaltis");
 function abrirFim() {
   const empate = jogo.golos_nossos === jogo.golos_adversario;
   $("form-fim").reset();
-  $("texto-fim").textContent = `Resultado: ${equipa.nome_equipa} ${jogo.golos_nossos}–${jogo.golos_adversario} ${jogo.nome_adversario}. Depois de terminar já não dá para registar eventos.`;
+  $("texto-fim").textContent = t("Resultado: {x}. Depois de terminar já não dá para registar eventos.", { x: `${equipa.nome_equipa} ${jogo.golos_nossos}–${jogo.golos_adversario} ${jogo.nome_adversario}` });
   $("bloco-penaltis-fim").hidden = !empate;
   $("campos-penaltis-fim").hidden = true;
   $("erro-fim").hidden = true;
@@ -724,7 +725,7 @@ for (const b of document.querySelectorAll(".aba-jogo")) b.addEventListener("clic
 // ---------- Ecrã ----------
 
 $("btn-apagar-jogo").addEventListener("click", async () => {
-  if (!confirm(`Apagar o jogo contra ${jogo.nome_adversario}? Os eventos do jogo também são apagados.`)) return;
+  if (!confirm(t("Apagar o jogo contra {x}? Os eventos do jogo também são apagados.", { x: jogo.nome_adversario }))) return;
   const team_id = jogo.team_id;
   await apagarJogo(jogo.game_id);
   location.hash = `#/equipa/${team_id}`;

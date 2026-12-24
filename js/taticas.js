@@ -4,6 +4,7 @@
 // Duas táticas são iguais quando têm os mesmos pares com → sem (o extremo que passa a ponta de
 // lança não é o mesmo que o médio ofensivo que passa a ponta de lança). As funções não contam.
 import { LUGARES, lugar as lugarNum } from "./lugares.js";
+import { t } from "./i18n.js";
 
 // Texto que identifica uma tática (igual para táticas iguais).
 export function assinatura(linhas) {
@@ -41,7 +42,7 @@ export function nomeTatica(linhas, guardadas = []) {
 export function descricao(linhas) {
   const com = desenho(linhas.map((l) => l.com));
   const sem = desenho(linhas.map((l) => l.sem ?? l.com));
-  return com === sem ? com : `${com} · sem bola ${sem}`;
+  return com === sem ? com : t("{x} · sem bola {y}", { x: com, y: sem });
 }
 
 // Põe uma tática (sem jogadores) numa equipa.

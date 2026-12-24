@@ -3,6 +3,7 @@ import { el, camisolaJogador } from "./util.js";
 import { POSICOES, NIVEIS } from "./posicoes.js";
 import { nomeMostrado } from "./vista-plantel.js";
 import { lugar as lugarNum } from "./lugares.js";
+import { t, pos } from "./i18n.js";
 
 // x (0 = a nossa baliza, 50 = meio-campo) passa a "top"; y (largura) passa a "left".
 function topo(x) {
@@ -39,15 +40,15 @@ export function campoOnze(lugares, { equipa, ativo = null, aoClicar = null, most
       "--l": `${l.y}%`,
       "--t": `${topo(l.x)}%`,
       title: j
-        ? `${l.pos}: ${nomeMostrado(j)}${mostrarNivel ? ` (${nivel ? NIVEIS[nivel] : "fora de posição"})` : ""}`
-        : `${l.pos}: lugar vazio`,
+        ? `${pos(l.pos)}: ${nomeMostrado(j)}${mostrarNivel ? ` (${t(nivel ? NIVEIS[nivel] : "fora de posição")})` : ""}`
+        : `${pos(l.pos)}: ${t("lugar vazio")}`,
     };
     const filhos = [
       j
         ? camisolaJogador(equipa, j)
         : el("span", { class: "lugar-vazio" }, "+"),
       mostrarNivel && j ? el("span", { class: `nivel-lugar nivel-${nivel}`, title: nivel ? NIVEIS[nivel] : "Fora de posição" }) : null,
-      el("span", { class: "lugar-pos" }, l.pos),
+      el("span", { class: "lugar-pos" }, pos(l.pos)),
       j ? el("span", { class: "lugar-nome" }, nomeMostrado(j)) : null,
     ];
     const sim = simbolos ? (simbolos(l) || []).filter(Boolean) : [];

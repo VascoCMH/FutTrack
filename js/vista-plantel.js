@@ -4,6 +4,7 @@ import { estatisticasJogadores, estatisticasVazias } from "./estatisticas.js";
 import { el, corTexto, iniciais, UrlsImagens, camisolaJogador } from "./util.js";
 import { campoPosicoes, legendaNiveis, resumoPosicoes, nomePosicao, NIVEIS, ORDEM } from "./posicoes.js";
 import { ligarZonaImagem } from "./zona-imagem.js";
+import { t, idioma } from "./i18n.js";
 
 const urls = new UrlsImagens();
 let equipa = null;
@@ -93,7 +94,7 @@ const DESTAQUES = [
   { titulo: "Mais assistências", valor: (e) => e.assistencias, unidade: ["assistência", "assistências"] },
   { titulo: "Mais jogos", valor: (e) => e.titular + e.suplente, unidade: ["jogo", "jogos"], sub: (e) => `${e.titular} como titular` },
   { titulo: "Mais minutos", valor: (e) => e.minutos, unidade: ["minuto", "minutos"] },
-  { titulo: "Mais cartões", valor: (e) => e.amarelos + e.vermelhos, unidade: ["cartão", "cartões"], sub: (e) => `${e.amarelos} ${e.amarelos === 1 ? "amarelo" : "amarelos"} · ${e.vermelhos} ${e.vermelhos === 1 ? "vermelho" : "vermelhos"}` },
+  { titulo: "Mais cartões", valor: (e) => e.amarelos + e.vermelhos, unidade: ["cartão", "cartões"], sub: (e) => `${e.amarelos} ${t(e.amarelos === 1 ? "amarelo" : "amarelos")} · ${e.vermelhos} ${t(e.vermelhos === 1 ? "vermelho" : "vermelhos")}` },
 ];
 
 function desenharDestaques(urlsFotos) {
@@ -211,7 +212,7 @@ function colunasEstatisticas(e) {
 // ---------- Ficha do jogador ----------
 
 function umaCasa(n) {
-  return Number.isInteger(n) ? `${n}` : n.toFixed(1).replace(".", ",");
+  return Number.isInteger(n) ? `${n}` : n.toFixed(1).replace(".", idioma === "en" ? "." : ",");
 }
 
 // Estatísticas detalhadas da ficha.

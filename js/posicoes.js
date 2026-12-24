@@ -1,5 +1,6 @@
 // Posições do campo e níveis de competência de cada jogador.
 import { el } from "./util.js";
+import { t, pos } from "./i18n.js";
 
 // x e y em percentagem do campo (o ataque é para cima).
 export const POSICOES = [
@@ -41,6 +42,7 @@ export function resumoPosicoes(posicoes) {
     .filter((p) => p.nivel === melhor)
     .map((p) => p.posicao)
     .sort((a, b) => ORDEM.indexOf(a) - ORDEM.indexOf(b))
+    .map(pos)
     .join(", ");
 }
 
@@ -57,7 +59,7 @@ export function campoPosicoes(niveis, aoClicar = null) {
   );
   for (const p of POSICOES) {
     const nivel = niveis[p.id] || 0;
-    const titulo = `${p.nome}: ${nivel ? NIVEIS[nivel] : "Não joga"}`;
+    const titulo = `${t(p.nome)}: ${t(nivel ? NIVEIS[nivel] : "Não joga")}`;
     const ponto = el(
       aoClicar ? "button" : "span",
       {
@@ -66,7 +68,7 @@ export function campoPosicoes(niveis, aoClicar = null) {
         "aria-label": titulo,
         style: { left: `${p.x}%`, top: `${p.y}%` },
       },
-      p.id
+      pos(p.id)
     );
     if (aoClicar) {
       ponto.type = "button";

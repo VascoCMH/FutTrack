@@ -1,4 +1,5 @@
 // Arranque da app e navegação entre ecrãs (#/, #/equipa/ID e #/jogo/ID).
+import "./i18n.js"; // primeiro: traduz o ecrã antes de tudo o resto
 import { iniciarBaseDados } from "./db.js";
 import { mostrarEquipas } from "./vista-equipas.js";
 import { mostrarEquipa, sairEquipa } from "./vista-equipa.js";
