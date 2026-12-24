@@ -30,20 +30,61 @@ const form = document.getElementById("form-conta");
 let perfil = null; // { id, email, nome } quando há sessão
 let emailPendente = ""; // email à espera de confirmação ou recuperação
 
-// ---------- Secção na página inicial ----------
+// ---------- Botão redondo no topo da página inicial e o menu que abre ----------
+// O círculo mostra a inicial do nome (ou um boneco, sem conta). O menu tem a conta (nome, email,
+// estado da sincronização, "A minha conta" ou Entrar/Criar conta) e o idioma.
+
+const btnPerfil = document.getElementById("btn-perfil");
+const menuPerfil = document.getElementById("menu-perfil");
+const iconeBoneco = btnPerfil.innerHTML;
+
+function abrirMenu(abrir = menuPerfil.hidden) {
+  menuPerfil.hidden = !abrir;
+  btnPerfil.setAttribute("aria-expanded", String(abrir));
+}
+btnPerfil.addEventListener("click", () => abrirMenu());
+document.addEventListener("click", (e) => {
+  if (!menuPerfil.hidden && !e.target.closest(".perfil-app")) abrirMenu(false);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !menuPerfil.hidden) {
+    abrirMenu(false);
+    btnPerfil.focus();
+  }
+});
+window.addEventListener("hashchange", () => abrirMenu(false));
+
+const inicialDe = (p) => (p.nome || p.email || "?").trim().charAt(0).toUpperCase();
+
+function itemMenu(texto, icone, fn) {
+  const b = el("button", { type: "button", class: "item-menu-perfil" });
+  b.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="${icone}"/></svg>`;
+  b.append(el("span", {}, t(texto)));
+  b.addEventListener("click", () => {
+    abrirMenu(false);
+    fn();
+  });
+  return b;
+}
+const ICONE_CONTA = "M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5Z";
+const ICONE_ENTRAR = "M10 17l1.4-1.4-2.6-2.6H20v-2H8.8l2.6-2.6L10 7l-5 5 5 5Zm-6 4h8v-2H4V5h8V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2Z";
+const ICONE_CRIAR = "M15 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4Zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6Zm9 4c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4Z";
 
 function desenharSeccao(aviso = null) {
+  // Sem nuvem (ex.: sem configuração), o menu fica só com o idioma.
   if (!nuvemDisponivel()) {
     seccao.hidden = true;
     return;
   }
   seccao.hidden = false;
   const msg = el("p", { class: `msg-dados${aviso?.erro ? " erro" : ""}`, role: "status" }, aviso?.texto || "");
+  let atencao = !!aviso;
   if (perfil) {
-    const inicial = (perfil.nome || perfil.email || "?").trim().charAt(0).toUpperCase();
-    const gerir = el("button", { type: "button", class: "btn secundario pequeno" }, "A minha conta");
-    gerir.addEventListener("click", () => abrir("gerir"));
+    const inicial = inicialDe(perfil);
+    btnPerfil.replaceChildren(el("span", { class: "inicial-perfil" }, inicial));
+    btnPerfil.classList.add("com-conta");
     const soAqui = equipasSoNoAparelho();
+    atencao ||= soAqui.length > 0;
     const juntar = soAqui.length
       ? el(
           "div",
@@ -67,33 +108,34 @@ function desenharSeccao(aviso = null) {
         )
       : null;
     seccao.replaceChildren(
-      el("div", { class: "avatar-conta", "aria-hidden": "true" }, inicial),
       el(
         "div",
-        { class: "texto-dados" },
-        el("h2", {}, "A tua conta"),
-        el("p", {}, el("strong", {}, perfil.nome || "Sem nome"), ` · ${perfil.email}`),
-        estadoSyncEl
+        { class: "cabeca-perfil" },
+        el("div", { class: "avatar-conta", "aria-hidden": "true" }, inicial),
+        el("div", { class: "texto-dados" }, el("strong", {}, perfil.nome || "Sem nome"), el("p", {}, perfil.email))
       ),
-      ...[el("div", { class: "acoes-dados" }, gerir), juntar, msg].filter(Boolean)
+      estadoSyncEl,
+      ...[juntar, msg].filter(Boolean),
+      itemMenu("A minha conta", ICONE_CONTA, () => abrir("gerir"))
     );
     mostrarEstadoSync(estadoSync());
   } else {
-    const btnEntrar = el("button", { type: "button", class: "btn primario pequeno" }, "Entrar");
-    const btnCriar = el("button", { type: "button", class: "btn secundario pequeno" }, "Criar conta");
-    btnEntrar.addEventListener("click", () => abrir("entrar"));
-    btnCriar.addEventListener("click", () => abrir("criar"));
+    btnPerfil.innerHTML = iconeBoneco;
+    btnPerfil.classList.remove("com-conta");
     seccao.replaceChildren(
       el(
         "div",
         { class: "texto-dados" },
-        el("h2", {}, "A tua conta"),
+        el("strong", {}, "A tua conta"),
         el("p", {}, "Opcional. Com uma conta, as tuas equipas ficam em todos os teus aparelhos (e, em breve, podes partilhá-las com outros treinadores). Sem conta, tudo continua a funcionar só neste aparelho.")
       ),
-      el("div", { class: "acoes-dados" }, btnEntrar, btnCriar),
-      msg
+      msg,
+      itemMenu("Entrar", ICONE_ENTRAR, () => abrir("entrar")),
+      itemMenu("Criar conta", ICONE_CRIAR, () => abrir("criar"))
     );
   }
+  btnPerfil.classList.toggle("atencao", atencao || estadoSyncEl.classList.contains("erro"));
+  if (aviso) abrirMenu(true);
 }
 
 async function atualizarPerfil(aviso) {
@@ -128,6 +170,7 @@ function mostrarEstadoSync(e) {
     filhos.push(" ", b);
   }
   estadoSyncEl.replaceChildren(...filhos);
+  btnPerfil.classList.toggle("atencao", e.fase === "erro" || equipasSoNoAparelho().length > 0);
 }
 aoMudarSync(mostrarEstadoSync);
 

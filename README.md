@@ -81,10 +81,10 @@ Tabela `games` (jogos de uma equipa):
 | `golos_nossos`, `golos_adversario` | resultado (calculado a partir da tabela `eventos`) |
 | `expulsos_nossos`, `expulsos_adversario` | número de expulsões (calculado a partir da tabela `eventos`) |
 | `penaltis_nossos`, `penaltis_adversario` | só preenchidos se o jogo acabou empatado e foi a penáltis |
-| `modo` | `simples` (registado depois do jogo) ou `detalhado` (in depth, ao vivo com cronómetro) |
+| `modo` | `simples` (só o resultado, marcadores e expulsos) ou `detalhado` (com onze e eventos: ao vivo com cronómetro, ou "in depth" depois do jogo, com `relogio.manual` = `true`) |
 | `estado` | `em_curso` (jogo ao vivo a decorrer) ou `terminado` |
 | `duracao_parte` | minutos de cada parte (45 por defeito) |
-| `relogio` | estado do cronómetro em JSON: parte, se está a correr e tempo decorrido |
+| `relogio` | estado do cronómetro em JSON: parte, se está a correr e tempo decorrido. Com `manual: true` é um jogo "in depth": sem cronómetro, o minuto de cada evento escreve-se à mão |
 | `formacao` | já não é usada: cada titular guarda o lugar onde foi posto (`lugar` em `eventos`) |
 
 Tabela `eventos` (o que aconteceu em cada jogo):
@@ -99,6 +99,7 @@ Tabela `eventos` (o que aconteceu em cada jogo):
 | `participante2` | jogador do plantel: quem assistiu, quem entrou, quem sofreu a falta ou o penálti, ou quem cometeu o penálti do adversário |
 | `posicao` | no `titular`, a posição onde começou; na `substituicao`, a posição que o jogador que entra ocupa |
 | `minuto`, `minuto_extra` | minuto do evento; 45+2 fica `minuto` 45 e `minuto_extra` 2. Vazio quando não se sabe |
+| `segundo` | segundo (0–59) dentro do minuto, do cronómetro dos jogos ao vivo. Não aparece na app; serve para ordenar eventos do mesmo minuto |
 | `resultado` | no `penalti`: `golo`, `falhado` ou `defendido`; no `remate`: `baliza` ou `fora` (um remate à baliza conta também como remate; golos e penáltis marcados ou defendidos contam como remates à baliza) |
 | `lugar` | só no `titular`: número do lugar da grelha onde o jogador foi posto, de 1 a 24 (ver abaixo); a `posicao` é a desse lugar |
 
@@ -169,7 +170,7 @@ As imagens (logotipos e fotos) ficam na tabela `imagens`, dentro do ficheiro SQL
 - `js/db.js`: base de dados (SQLite + IndexedDB)
 - `js/app.js`: arranque e navegação entre ecrãs
 - `js/vista-equipas.js`: lista de equipas, criação e edição de equipas (o lápis no cabeçalho da equipa)
-- `js/vista-equipa.js`: página da equipa, últimos jogos e registo de jogos (simples ou in depth)
+- `js/vista-equipa.js`: página da equipa, últimos jogos e registo de jogos (simples, in depth ou ao vivo). O diálogo nunca faz scroll: só as listas (marcadores, plantel) rolam
 - `js/vista-jogo.js`: ecrã de um jogo: marcador compacto, cronómetro, botões de eventos e três secções (onze com golos, assistências, substituições e cartões; cronologia, que depois do jogo só mostra golos, penáltis, cartões, substituições, intervalo e fim de jogo; estatísticas, com remates e remates à baliza), em separadores no telemóvel
 - `js/eventos.js`: tipos de evento, ícones e minutos (45+2)
 - `js/estatisticas.js`: estatísticas de cada jogador (jogos, minutos, golos, assistências, faltas, cartões…)
@@ -177,7 +178,7 @@ As imagens (logotipos e fotos) ficam na tabela `imagens`, dentro do ficheiro SQL
 - `js/lugares.js`: os 24 lugares da grelha (números de 1 a 24)
 - `js/escolha-onze.js`: grelha para pôr jogadores nos lugares (escolha do onze de um jogo)
 - `js/campo-onze.js`: onze inicial no ecrã do jogo, com símbolos de golos, assistências, substituições e cartões
-- `js/i18n.js` e `js/idiomas/en.js`, `es.js`: idiomas (português, inglês, espanhol). O código continua com os textos em português; os dicionários usam esse texto como chave (com `{n}` para números e `{x}`, `{y}`, `{z}` para texto) e um MutationObserver traduz tudo o que aparece no ecrã, mais os avisos (`alert`/`confirm`/`prompt`). Textos montados a partir de várias partes usam `t()`; letras com vários sentidos usam chaves com contexto (`"V@sigla"`, `"C@local"`). As posições ficam guardadas sempre em português e só mudam no ecrã (`pos()`). O idioma escolhe-se na página inicial (fica guardado neste aparelho); da primeira vez segue a língua do browser. **Um texto novo no código tem de ir também para os dois dicionários.**
+- `js/i18n.js` e `js/idiomas/en.js`, `es.js`: idiomas (português, inglês, espanhol). O código continua com os textos em português; os dicionários usam esse texto como chave (com `{n}` para números e `{x}`, `{y}`, `{z}` para texto) e um MutationObserver traduz tudo o que aparece no ecrã, mais os avisos (`alert`/`confirm`/`prompt`). Textos montados a partir de várias partes usam `t()`; letras com vários sentidos usam chaves com contexto (`"V@sigla"`, `"C@local"`). As posições ficam guardadas sempre em português e só mudam no ecrã (`pos()`). O idioma escolhe-se no menu do círculo da conta, na página inicial (fica guardado neste aparelho); da primeira vez segue a língua do browser. **Um texto novo no código tem de ir também para os dois dicionários.**
 - `js/vista-estatisticas.js`: separador Estatísticas (barra lateral): Resumo (registo, forma e onze habitual), Táticas (as usadas, com jogos e % de vitórias) e Plantel (tabela ordenável: minutos, golos e assistências por 90 min, remates, % à baliza, faltas, cartões…). O onze habitual usa a tática mais usada e, para cada lugar com → sem bola, os minutos de cada jogador com bola nessa posição mais os minutos sem bola na posição de destino (`minutosPorPosicao` e `onzeHabitual` em `js/estatisticas.js`). Não há tabelas próprias: tudo vem dos jogos e eventos.
 - `js/taticas.js`: comparar táticas (assinatura), dar-lhes nome (desenho, ex.: 4-1-2-2-1) e pôr uma tática guardada numa equipa
 - `js/vista-plano.js`: separador Tática (com «Guardar tática» e «Táticas»: as guardadas e as usadas nos jogos): os campos com bola e sem bola lado a lado e o plantel à direita; arrasta-se um jogador para um lugar (em cima de outro, substitui-o nos dois campos; para o plantel, sai da tática) e carregar num jogador abre a função dele
@@ -192,7 +193,8 @@ As imagens (logotipos e fotos) ficam na tabela `imagens`, dentro do ficheiro SQL
 - `js/nuvem.js`: ligação ao Supabase (URL e chave pública do projeto, conta, mensagens de erro em português)
 - `js/vista-conta.js`: secção "A tua conta" e a janela de entrar, criar conta, confirmar o email, recuperar a palavra-passe e gerir a conta
 - `vendor/supabase.js`: biblioteca oficial do Supabase (supabase-js)
-- `js/vista-dados.js`: "Os teus dados" na página inicial (guardar e abrir cópias)
+- `js/vista-dados.js`: "Guarda os teus dados localmente" na página inicial (guardar e abrir cópias)
+- `js/vista-conta.js`: círculo da conta no topo da página inicial e o menu (conta, sincronização e idioma), mais a janela da conta
 - `src-tauri/`: app de Windows (Tauri); `capabilities/default.json` diz que pastas a app pode usar
 - `capacitor.config.json`, `nativo/`: app de Android (Capacitor); a pasta `android/` é gerada por `nativo/preparar-android.sh`
 - `scripts/copiar-web.mjs`: copia os ficheiros da app para `dist/`, que é o que as apps levam

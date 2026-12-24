@@ -143,7 +143,7 @@ const COLUNAS_JOGO = [
   "golos_nossos", "golos_adversario", "expulsos_nossos", "expulsos_adversario", "penaltis_nossos", "penaltis_adversario",
   "modo", "estado", "duracao_parte",
 ];
-const COLUNAS_EVENTO = ["tipo", "equipa", "posicao", "minuto", "minuto_extra", "resultado", "lugar", "lugar_sem_bola", "funcao"];
+const COLUNAS_EVENTO = ["tipo", "equipa", "posicao", "minuto", "minuto_extra", "resultado", "lugar", "lugar_sem_bola", "funcao", "segundo"];
 
 const lerJson = (t) => {
   if (t == null) return null;

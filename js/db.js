@@ -290,6 +290,11 @@ const MIGRACOES = [
       if (!consultar("PRAGMA table_info(eventos)").some((c) => c.name === coluna)) db.run(`ALTER TABLE eventos ADD COLUMN ${coluna} ${tipo}`);
     db.run(taticasPerfilSchema());
   },
+  // 10: segundo do evento (0-59), registado pelo cronómetro nos jogos ao vivo. Não aparece na app,
+  // mas fica guardado (ex.: para ordenar dois eventos do mesmo minuto ou para estatísticas no futuro).
+  () => {
+    if (!consultar("PRAGMA table_info(eventos)").some((c) => c.name === "segundo")) db.run("ALTER TABLE eventos ADD COLUMN segundo INTEGER");
+  },
 ];
 
 function taticasPerfilSchema() {
@@ -513,11 +518,12 @@ function inserirJogo(jogo) {
 function inserirEvento(ev) {
   db.run(
     `INSERT INTO eventos (id_jogo, tipo, equipa, participante1, participante2, posicao, minuto, minuto_extra, resultado, lugar,
-                          lugar_sem_bola, funcao)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                          lugar_sem_bola, funcao, segundo)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [ev.id_jogo, ev.tipo, ev.equipa ?? null, ev.participante1 ?? null, ev.participante2 ?? null,
      ev.posicao ?? null, ev.minuto ?? null, ev.minuto_extra ?? null, ev.resultado ?? null,
-     ev.lugar ?? null, ev.lugar_sem_bola ?? null, ev.funcao ? String(ev.funcao).slice(0, 300) : null]
+     ev.lugar ?? null, ev.lugar_sem_bola ?? null, ev.funcao ? String(ev.funcao).slice(0, 300) : null,
+     Number.isInteger(ev.segundo) && ev.segundo >= 0 && ev.segundo < 60 ? ev.segundo : null]
   );
   return consultar("SELECT last_insert_rowid() AS id")[0].id;
 }
@@ -564,14 +570,17 @@ export async function criarJogo(jogo, eventos = []) {
   return id;
 }
 
-// Jogo in depth: começa com o onze titular, os suplentes convocados e o cronómetro parado no minuto 0.
-export async function criarJogoDetalhado(jogo, titulares, suplentes = []) {
+// Jogo com eventos: começa com o onze titular, os suplentes convocados e o cronómetro parado no minuto 0.
+// Ao vivo usa o cronómetro; "in depth" (manual) regista os eventos depois do jogo, com o minuto escrito à mão.
+export async function criarJogoDetalhado(jogo, titulares, suplentes = [], { manual = false } = {}) {
   const id = transacao(() => {
     const id = inserirJogo({
       ...jogo,
       modo: "detalhado",
       estado: "em_curso",
-      relogio: { periodo: 1, aCorrer: false, inicioMs: null, acumulado: 0 },
+      relogio: manual
+        ? { manual: true, periodo: 1, aCorrer: false, inicioMs: null, acumulado: 0 }
+        : { periodo: 1, aCorrer: false, inicioMs: null, acumulado: 0 },
     });
     for (const t of titulares) {
       inserirEvento({
@@ -626,7 +635,7 @@ export function listarEventosEquipa(team_id) {
 export function listarEventos(id_jogo) {
   return consultar(
     `SELECT * FROM eventos WHERE id_jogo = ?
-      ORDER BY minuto IS NULL, minuto, COALESCE(minuto_extra, 0), id_evento`,
+      ORDER BY minuto IS NULL, minuto, COALESCE(minuto_extra, 0), COALESCE(segundo, 0), id_evento`,
     [id_jogo]
   );
 }

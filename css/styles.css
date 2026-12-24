@@ -33,7 +33,7 @@ body {
   max-width: 760px;
   margin: 0 auto;
 }
-.topo { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 14px; }
+.topo { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 14px; }
 .logo-app { grid-row: span 2; width: 84px; height: 84px; object-fit: contain; }
 .topo h1 { margin: 0; font-size: 32px; font-weight: 900; letter-spacing: -1px; text-transform: uppercase; }
 .topo h1 span { color: var(--destaque); }
@@ -1184,6 +1184,15 @@ body.sem-scroll .cabecalho-equipa { flex: 0 0 auto; }
 }
 .quadro.vertical .relvado { background: linear-gradient(to right, #16b84e 0 50%, #11a344 50% 100%); }
 .relvado svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.marca-agua { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4cqw; opacity: 0.1; pointer-events: none; user-select: none; }
+.marca-agua img { width: 17cqw; height: 17cqw; object-fit: contain; filter: brightness(0) invert(1); }
+.marca-agua span { font-size: 4.6cqw; line-height: 1; font-weight: 900; letter-spacing: -0.15cqw; text-transform: uppercase; color: #fff; }
+.marca-agua b { font-weight: 900; }
+/* No telemóvel (quadro na vertical) usa-se o telemóvel deitado (rodado para a direita): o texto roda com ele. */
+.quadro.vertical .marca-agua { transform: rotate(-90deg); }
+.quadro.vertical .marca-agua img { width: 26cqw; height: 26cqw; }
+.quadro.vertical .marca-agua span { font-size: 7cqw; }
+.quadro.vertical .iman { transform: translate(-50%, -50%) rotate(-90deg); }
 
 /* ---------- Desenhos ---------- */
 
@@ -1232,7 +1241,7 @@ body.sem-scroll .cabecalho-equipa { flex: 0 0 auto; }
   height: calc(var(--iman) * 2.6);
   transform: translateY(-50%);
 }
-.quadro.vertical .banco span { bottom: auto; top: 0.4cqw; }
+.quadro.vertical .banco span { left: 0.6cqw; right: auto; top: 50%; bottom: auto; transform: translateY(-50%) rotate(-90deg); transform-origin: center; }
 
 /* ---------- Ímanes ---------- */
 
@@ -1329,7 +1338,7 @@ body.sem-scroll .cabecalho-equipa { flex: 0 0 auto; }
 
 .nota { font-size: 13px; color: var(--texto-suave); margin: 0 0 12px; line-height: 1.4; }
 
-.escolha-modo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.escolha-modo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .escolha-modo .acoes { grid-column: 1 / -1; margin-top: 4px; }
 .opcao-modo {
   display: grid;
@@ -2196,9 +2205,6 @@ body.a-arrastar, body.a-arrastar * { cursor: grabbing !important; user-select: n
 .msg-dados.erro { color: var(--perigo); }
 
 /* Conta */
-.conta-app { margin-bottom: 0; }
-.conta-app + .dados-app { margin-top: 12px; }
-.conta-app .texto-dados { flex: 1 1 260px; }
 .avatar-conta { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--destaque); color: #06210f; font-weight: 800; font-size: 19px; }
 .nota-conta { font-size: 12px; color: var(--texto-suave); }
 #form-conta { width: min(420px, calc(100vw - 24px)); box-sizing: border-box; }
@@ -2336,3 +2342,81 @@ body.a-arrastar, body.a-arrastar * { cursor: grabbing !important; user-select: n
 .versao-app { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--texto-suave); }
 .aviso-atualizacao { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); padding: 10px 10px 10px 16px; border: 1px solid var(--destaque); border-radius: 14px; background: var(--superficie); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); font-size: 14px; }
 .aviso-atualizacao .fechar-aviso { border: 0; background: none; color: var(--texto-suave); font-size: 22px; line-height: 1; cursor: pointer; padding: 2px 6px; }
+
+/* Página inicial: círculo da conta no topo e o menu (conta e idioma) */
+.perfil-app { grid-column: 3; grid-row: 1 / span 2; position: relative; align-self: center; }
+.btn-perfil { position: relative; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; padding: 0; border: 1px solid var(--linha); background: var(--superficie-2); color: var(--texto-suave); cursor: pointer; transition: border-color 0.15s, transform 0.15s; }
+.btn-perfil:hover, .btn-perfil[aria-expanded="true"] { border-color: var(--destaque); color: var(--texto); }
+.btn-perfil.com-conta { background: var(--destaque); border-color: var(--destaque); color: #06210f; }
+.inicial-perfil { font-weight: 800; font-size: 20px; }
+.btn-perfil.atencao::after { content: ""; position: absolute; top: 1px; right: 1px; width: 11px; height: 11px; border-radius: 50%; background: #ffd34d; border: 2px solid var(--fundo); }
+.menu-perfil { position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: min(330px, calc(100vw - 32px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 10px; border: 1px solid var(--linha); border-radius: 14px; background: var(--superficie); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); }
+.conta-app { display: flex; flex-direction: column; gap: 8px; padding: 6px 6px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--linha); }
+.conta-app .texto-dados { flex: none; }
+.conta-app .texto-dados strong { display: block; font-size: 15px; }
+.conta-app .texto-dados p { margin-top: 2px; }
+.cabeca-perfil { display: flex; align-items: center; gap: 12px; }
+.conta-app .juntar-conta p { flex-basis: 100%; }
+.item-menu-perfil { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 10px 10px; border: 0; border-radius: 9px; background: none; color: var(--texto); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+.item-menu-perfil:hover { background: var(--superficie-2); }
+.item-menu-perfil svg { color: var(--texto-suave); flex: 0 0 auto; }
+.idioma-app.item-menu-perfil { padding: 4px 4px 4px 10px; border: 0; border-radius: 9px; background: none; color: var(--texto); }
+.idioma-app.item-menu-perfil span { flex: 1; }
+.idioma-app.item-menu-perfil select { padding: 6px 8px; border: 1px solid var(--linha); border-radius: 8px; background: var(--superficie-2); }
+
+/* ---------- Registar jogo: o diálogo nunca faz scroll; só as listas (marcadores, plantel) ---------- */
+#dialogo-jogo[open] { display: flex; flex-direction: column; max-height: calc(100dvh - 24px); overflow: hidden; }
+#form-jogo { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+#form-jogo > h2, #form-jogo .acoes, #passos-jogo, #erro-jogo { flex-shrink: 0; }
+#corpo-form-jogo { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+#passo-dados, #passo-onze, #passo-suplentes { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+#passo-dados > *, #passo-onze > .barra-onze, #passo-suplentes > :not(.lista-titulares) { flex-shrink: 0; }
+#parte-simples { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+#parte-simples > * { flex-shrink: 0; }
+#parte-simples > .detalhe-nossos { flex: 0 1 auto; min-height: 0; overflow: auto; align-content: start; }
+#parte-simples > .detalhe-nossos:empty { display: none; }
+#passo-suplentes .lista-titulares { flex: 0 1 auto; min-height: 0; max-height: none; margin-bottom: 10px; }
+#form-jogo .acoes { margin-top: 14px; }
+
+/* Adversário e as duas cores na mesma linha */
+.cores-adversario { flex: 0 0 auto; }
+.pares-cor { display: flex; gap: 6px; }
+.pares-cor input[type="color"] { width: 46px; height: 46px; padding: 3px; border: 1px solid var(--linha); border-radius: 10px; background: var(--superficie-2); cursor: pointer; box-sizing: border-box; }
+
+/* Marcador mais compacto: golos e expulsos lado a lado */
+#parte-simples .marcador-form .lado { display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; }
+#parte-simples .marcador-form .lado-nome { grid-column: 1 / -1; }
+#parte-simples .marcador-form .campo { margin-bottom: 0; }
+
+/* Onze: o campo ajusta-se à altura disponível; a lista de jogadores faz scroll */
+#passo-onze .onze-grelha:not([hidden]) { flex: 1 1 auto; min-height: 0; margin-bottom: 0; align-items: stretch; }
+#passo-onze .campo-escolha { container-type: size; max-width: none; min-height: 0; display: flex; flex-direction: column; align-items: center; }
+#passo-onze .campo-grelha { width: min(100cqw, (100cqh - 34px) / 1.22); flex: 0 0 auto; }
+#passo-onze .coluna-escolha { min-height: 0; display: flex; flex-direction: column; }
+#passo-onze .lista-escolha { flex: 1 1 auto; min-height: 0; max-height: none; align-content: start; }
+#passo-onze .coluna-escolha > .dica-onze { flex-shrink: 0; }
+
+/* PC: o jogo simples em duas colunas (dados do jogo à esquerda, resultado à direita) */
+@media (min-width: 761px) {
+  .dialogo.modo-simples { width: min(900px, calc(100vw - 24px)); }
+  .modo-simples #passo-dados { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; grid-template-rows: minmax(0, 1fr); }
+  .modo-simples #passo-dados > .dados-gerais { grid-column: 1; align-self: start; }
+  .modo-simples #parte-simples { grid-column: 2; grid-row: 1; }
+  .modo-simples #parte-simples > .detalhe-nossos { margin-top: 12px; }
+}
+@media (max-width: 760px) {
+  #dialogo-jogo[open] { max-height: calc(100dvh - 16px); }
+  #form-jogo { padding: 16px; }
+  #form-jogo > h2 { margin-bottom: 12px; font-size: 19px; }
+  #passo-dados .campo { margin-bottom: 10px; }
+  #passo-dados .linha-campos { flex-direction: row; flex-wrap: nowrap; gap: 10px; }
+  #passo-dados .linha-campos .cresce { min-width: 0; }
+  #passo-dados #jogo-data { max-width: 150px; }
+  .preview-jogo-form { display: none; }
+  #parte-simples .bloco-penaltis { margin-top: 8px; }
+  /* Onze: campo em cima (a maior parte), lista por baixo com scroll */
+  #passo-onze .onze-grelha:not([hidden]) { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.6fr) minmax(0, 1fr); gap: 10px; }
+  #passo-onze .dica-onze { min-height: 0; margin-bottom: 6px; }
+  #passo-onze .campo-grelha { width: min(100cqw, (100cqh - 56px) / 1.22); }
+  #passo-onze .legenda-niveis { font-size: 11px; gap: 2px 8px; }
+}
