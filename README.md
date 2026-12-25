@@ -193,6 +193,7 @@ As imagens (logotipos e fotos) ficam na tabela `imagens`, dentro do ficheiro SQL
 - `js/nuvem.js`: ligação ao Supabase (URL e chave pública do projeto, conta, mensagens de erro em português)
 - `js/vista-conta.js`: secção "A tua conta" e a janela de entrar, criar conta, confirmar o email, recuperar a palavra-passe e gerir a conta
 - `vendor/supabase.js`: biblioteca oficial do Supabase (supabase-js)
+- `js/barra-scroll.js`: barra de scroll da página desenhada pela app (só no PC, com rato), fina e por baixo do cabeçalho da equipa; a do sistema fica escondida
 - `js/vista-dados.js`: "Guarda os teus dados localmente" na página inicial (guardar e abrir cópias)
 - `js/vista-conta.js`: círculo da conta no topo da página inicial e o menu (conta, sincronização e idioma), mais a janela da conta
 - `src-tauri/`: app de Windows (Tauri); `capabilities/default.json` diz que pastas a app pode usar
