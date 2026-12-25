@@ -1,6 +1,6 @@
 // Service worker: guarda os ficheiros da app em cache para funcionar sem internet.
 // Sempre que mudares algum ficheiro da app, aumenta o número da versão.
-const VERSAO = "futtrack-v27";
+const VERSAO = "futtrack-v28";
 
 const FICHEIROS = [
   "./",
@@ -13,6 +13,7 @@ const FICHEIROS = [
   "js/i18n.js",
   "js/versao.js",
   "js/atualizacoes.js",
+  "js/barra-scroll.js",
   "js/idiomas/en.js",
   "js/idiomas/es.js",
   "js/util.js",

@@ -15,8 +15,16 @@
 * { box-sizing: border-box; }
 
 html, body { margin: 0; }
-/* Reserva sempre o espaço da barra de scroll: o cabeçalho não muda de sítio entre páginas com e sem scroll. */
+/* Reserva sempre o espaço da barra de scroll: o cabeçalho não muda de sítio entre páginas com e sem scroll.
+   No PC (com rato) a barra é da app (js/barra-scroll.js): a do sistema fica escondida e não ocupa espaço. */
 html { scrollbar-gutter: stable; }
+html.barra-propria { scrollbar-gutter: auto; scrollbar-width: none; }
+html.barra-propria::-webkit-scrollbar { display: none; }
+/* As outras barras (listas com scroll próprio): finas e escuras. */
+* { scrollbar-width: thin; scrollbar-color: #34463b transparent; }
+.barra-scroll { position: fixed; right: 0; width: 12px; z-index: 60; }
+.polegar-scroll { position: absolute; top: 0; right: 3px; width: 6px; border-radius: 6px; background: rgba(160, 190, 170, 0.28); transition: width 0.12s, background 0.12s, right 0.12s; cursor: default; }
+.barra-scroll:hover .polegar-scroll, .barra-scroll.a-arrastar .polegar-scroll { right: 2px; width: 8px; background: rgba(52, 196, 106, 0.7); }
 
 body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
