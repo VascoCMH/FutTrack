@@ -1,4 +1,5 @@
 // Ecrã de um jogo: marcador, cronómetro, botões de eventos (modo in depth), cronologia e estatísticas.
+import { apagarVideosJogo } from "./videos.js";
 import {
   obterJogo,
   obterEquipa,
@@ -791,6 +792,8 @@ $("btn-apagar-jogo").addEventListener("click", async () => {
   if (!confirm(t("Apagar o jogo contra {x}? Os eventos do jogo também são apagados.", { x: jogo.nome_adversario }))) return;
   const team_id = jogo.team_id;
   await apagarJogo(jogo.game_id);
+  // Os vídeos do jogo (análise de vídeo, só no PC) também saem.
+  apagarVideosJogo(jogo.game_id).catch((e) => console.warn("Vídeos:", e));
   location.hash = `#/equipa/${team_id}`;
 });
 

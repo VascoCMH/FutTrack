@@ -2428,3 +2428,113 @@ body.a-arrastar, body.a-arrastar * { cursor: grabbing !important; user-select: n
   #passo-onze .campo-grelha { width: min(100cqw, (100cqh - 56px) / 1.22); }
   #passo-onze .legenda-niveis { font-size: 11px; gap: 2px 8px; }
 }
+
+/* ---------- Análise de vídeo ---------- */
+.conteudo-video { max-width: 1100px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+.instalar-video { padding: 36px 24px; display: grid; justify-items: center; gap: 10px; text-align: center; }
+.instalar-video h2 { margin: 0; font-size: 20px; }
+.instalar-video p { margin: 0 0 8px; max-width: 520px; color: var(--texto-suave); line-height: 1.5; }
+.icone-instalar { width: 56px; height: 56px; fill: none; stroke: var(--destaque); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.filtro-video span { padding: 5px 12px; font-size: 12px; }
+#video-jogos .painel-titulo { gap: 12px; flex-wrap: wrap; }
+
+.jogo.com-acoes-video { grid-template-columns: auto 52px 1fr auto; }
+.acoes-video { display: flex; align-items: center; gap: 8px; }
+.n-videos { font-size: 12px; color: var(--texto-suave); white-space: nowrap; }
+.btn-icone-video {
+  width: 40px; height: 40px; display: grid; place-items: center; padding: 0; cursor: pointer;
+  border-radius: 50%; border: 1px solid var(--linha); background: var(--superficie-2); color: var(--texto);
+}
+.btn-icone-video svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.btn-icone-video:hover { border-color: var(--destaque); color: var(--destaque); }
+.btn-icone-video.play { background: var(--destaque); border-color: var(--destaque); color: #06210f; }
+.btn-icone-video.play svg { fill: currentColor; stroke: none; transform: translateX(1px); }
+.btn-icone-video.play:hover { background: var(--destaque-escuro); color: #06210f; }
+.btn-icone-video.tirar { width: 32px; height: 32px; background: transparent; }
+.btn-icone-video.tirar svg { width: 16px; height: 16px; }
+.btn-icone-video.tirar:hover { color: var(--perigo); border-color: var(--perigo); }
+.btn-icone-video:disabled { opacity: 0.4; cursor: default; }
+
+.btn-ligacao { background: none; border: 0; padding: 0; color: var(--destaque); font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.btn-ligacao:disabled { color: var(--texto-suave); text-decoration: none; cursor: default; }
+
+/* Diálogo de associar vídeos */
+.dialogo-video { width: min(560px, calc(100vw - 24px)); }
+.dialogo-video h2 { margin: 0; }
+.sub-dialogo-video { margin: 4px 0 14px; color: var(--texto-suave); font-size: 14px; }
+.partes-video { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.parte-video { display: grid; align-content: start; gap: 8px; padding: 12px; border: 1px solid var(--linha); border-radius: 12px; background: var(--superficie-2); }
+.parte-video h3 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--texto-suave); }
+.lista-videos-parte { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 180px; overflow-y: auto; }
+.lista-videos-parte li { display: flex; align-items: center; gap: 8px; }
+.nome-video { font-weight: 700; }
+.dur-video { flex: 1; font-size: 12px; color: var(--texto-suave); font-variant-numeric: tabular-nums; }
+.sem-videos-parte { margin: 0; font-size: 13px; color: var(--texto-suave); }
+.adicionar-video { justify-self: start; }
+.copia-video { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 12px; margin-top: 14px; }
+.texto-copia { grid-column: 1 / -1; margin: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.copia-video progress { width: 100%; height: 10px; accent-color: var(--destaque); }
+.msg-video { margin: 12px 0 0; font-size: 13px; line-height: 1.5; }
+.msg-video:empty { display: none; }
+.msg-video .ok { color: var(--destaque); }
+.msg-video .erro { color: var(--perigo); }
+.msg-video .originais { color: var(--texto-suave); }
+.dica-video { margin: 12px 0 0; font-size: 12px; color: var(--texto-suave); }
+@media (max-width: 560px) { .partes-video { grid-template-columns: 1fr; } }
+
+/* Leitor */
+.leitor-video { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.topo-leitor { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.topo-leitor h2 { flex: 1; margin: 0; font-size: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voltar-video { color: var(--texto-suave); text-decoration: none; font-weight: 700; font-size: 14px; }
+.voltar-video:hover { color: var(--texto); }
+.corpo-leitor { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; min-height: 0; }
+.palco-video { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
+.video-jogo { width: 100%; flex: 1 1 auto; min-height: 0; background: #000; border-radius: 12px; aspect-ratio: 16 / 9; object-fit: contain; }
+.erro-leitor { margin: 0; color: var(--perigo); font-size: 13px; }
+.barra-leitor { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; }
+.estado-leitor { font-size: 13px; font-weight: 700; color: var(--texto-suave); }
+.marcar-partes { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; flex: 1; justify-content: flex-end; }
+.marcador-parte { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.marcador-parte.marcado .btn-ligacao::after { content: " ✓"; }
+.dica-leitor { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--texto-suave); text-align: right; }
+.lado-cronologia { display: flex; flex-direction: column; min-height: 0; background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; overflow: hidden; }
+.lado-cronologia h3 { margin: 0; padding: 10px 14px; font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--texto-suave); background: var(--superficie-2); border-bottom: 1px solid var(--linha); }
+.cronologia-video { list-style: none; margin: 0; padding: 4px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.evento-video {
+  width: 100%; display: grid; grid-template-columns: 44px 26px 1fr; align-items: center; gap: 8px;
+  padding: 7px 8px; border: 0; border-radius: 8px; background: none; color: var(--texto); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.evento-video:hover:not(:disabled) { background: var(--superficie-2); }
+.evento-video.atual { background: rgba(52, 196, 106, 0.16); box-shadow: inset 3px 0 0 var(--destaque); }
+.evento-video:disabled { opacity: 0.45; cursor: default; }
+.evento-video .minuto-ev { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--texto-suave); text-align: right; }
+.evento-video .texto-ev { display: grid; min-width: 0; }
+.evento-video .texto-ev > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.evento-video .secundario { font-size: 12px; color: var(--texto-suave); }
+.evento-video .entra { color: #6fe39a; font-weight: 600; }
+.evento-video .sai { color: #ff8f8f; }
+.evento-video.adversario { color: var(--texto-suave); }
+.sem-eventos { padding: 14px; color: var(--texto-suave); font-size: 14px; }
+/* Na janela, o leitor ocupa o espaço por baixo do cabeçalho (body.sem-scroll). */
+body.sem-scroll #secao-video { flex: 1 1 auto; min-height: 0; width: 100%; max-width: 1600px; padding: 12px 16px; display: flex; flex-direction: column; }
+body.sem-scroll .leitor-video { flex: 1 1 auto; }
+body.sem-scroll .corpo-leitor { flex: 1 1 auto; }
+body.sem-scroll .video-jogo { aspect-ratio: auto; }
+@media (max-width: 900px) {
+  .corpo-leitor { grid-template-columns: 1fr; grid-template-rows: auto minmax(160px, 1fr); }
+  body.sem-scroll .video-jogo { aspect-ratio: 16 / 9; flex: 0 0 auto; max-height: 56vh; }
+  .marcar-partes { justify-content: flex-start; }
+  .dica-leitor { text-align: left; }
+}
+@media (max-width: 620px) {
+  .jogo.com-acoes-video { grid-template-columns: auto 1fr auto; }
+  .jogo.com-acoes-video .data-jogo { display: none; }
+  .n-videos { display: none; }
+}
+
+/* Com os 6 separadores, em janelas médias (PC com a janela estreita) os separadores passam para
+   uma linha por baixo do nome da equipa, em vez de ficarem por cima dele. */
+@media (min-width: 561px) and (max-width: 1120px) {
+  .cabecalho-equipa .separadores { grid-column: 1 / -1; justify-self: start; margin-top: 4px; }
+}

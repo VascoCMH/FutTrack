@@ -193,6 +193,9 @@ As imagens (logotipos e fotos) ficam na tabela `imagens`, dentro do ficheiro SQL
 - `js/nuvem.js`: ligação ao Supabase (URL e chave pública do projeto, conta, mensagens de erro em português)
 - `js/vista-conta.js`: secção "A tua conta" e a janela de entrar, criar conta, confirmar o email, recuperar a palavra-passe e gerir a conta
 - `vendor/supabase.js`: biblioteca oficial do Supabase (supabase-js)
+- `js/vista-video.js`: separador Análise de vídeo (só na app de Windows; no browser mostra um aviso para instalar a app, na app de Android não aparece): os jogos com e sem vídeo, o diálogo para associar vídeos à 1.ª e à 2.ª parte e o leitor, com a cronologia ao lado para saltar para cada lance
+- `js/videos.js`: os ficheiros dos vídeos (ver "Análise de vídeo", em baixo)
+- `src-tauri/src/videos.rs`: na app de Windows, copia os vídeos para a pasta da app aos bocados de 8 MB, com progresso e a possibilidade de cancelar, e apaga o original quando se pede (só se a cópia estiver completa)
 - `js/barra-scroll.js`: barra de scroll da página desenhada pela app (só no PC, com rato), fina e por baixo do cabeçalho da equipa; a do sistema fica escondida
 - `js/vista-dados.js`: "Guarda os teus dados localmente" na página inicial (guardar e abrir cópias)
 - `js/vista-conta.js`: círculo da conta no topo da página inicial e o menu (conta, sincronização e idioma), mais a janela da conta
@@ -202,6 +205,28 @@ As imagens (logotipos e fotos) ficam na tabela `imagens`, dentro do ficheiro SQL
 - `.github/workflows/apps.yml`: compila as apps
 - `manifest.webmanifest`, `icons/`: instalação como app
 - `vendor/`: sql.js 1.17.0 (licença MIT)
+
+## Análise de vídeo
+
+Só na app de Windows. Os vídeos de cada jogo são **copiados** para a pasta da app e ficam só no PC: não vão para a conta, para a sincronização nem para as cópias da base de dados.
+
+```
+Documentos\FutTrack\Videos\jogo-<id>\parte-1\video-1.mp4, video-2.mp4…
+Documentos\FutTrack\Videos\jogo-<id>\parte-2\video-1.mp4…
+Documentos\FutTrack\Videos\jogo-<id>\info.json
+```
+
+- `<id>` é o `game_id` local do jogo. Ao apagar o jogo, a pasta dele também é apagada.
+- Vários vídeos escolhidos de uma vez ficam pela ordem do nome (VID_0001, VID_0002…), que é a ordem em que foram gravados. No leitor, quando um acaba começa o seguinte.
+- O leitor abre os vídeos diretamente do disco (protocolo `asset` do Tauri, limitado à pasta `Videos`). Por isso começam logo, mesmo com vários GB, e saltar para outro minuto é imediato.
+- Os vídeos em MP4 (H.264) abrem sempre. HEVC (iPhone) precisa da extensão HEVC do Windows.
+- `info.json` guarda a duração de cada vídeo e o início de cada parte (`inicio`, em segundos no conjunto dos vídeos), marcado com "Começa aqui" no apito.
+  - Sem marcar, a 1.ª parte começa no início do primeiro vídeo e a 2.ª no primeiro vídeo da 2.ª parte.
+  - Um vídeo só com o jogo todo também funciona: põe-se na 1.ª parte e marca-se o início da 2.ª dentro dele.
+- **Saltar para um lance:** início da parte + (minuto − 1) × 60 + segundo, menos 5 segundos para se ver a jogada.
+  - Nos jogos ao vivo o segundo vem do cronómetro.
+  - Nos jogos in depth vai para o início desse minuto.
+  - 45+2 conta como o minuto 47 da 1.ª parte.
 
 ## Versões e atualizações das apps
 

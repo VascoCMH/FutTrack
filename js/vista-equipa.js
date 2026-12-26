@@ -19,6 +19,8 @@ import { mostrarPlantel } from "./vista-plantel.js";
 import { mostrarTatica } from "./vista-tatica.js";
 import { mostrarPlano } from "./vista-plano.js";
 import { mostrarEstatisticas } from "./vista-estatisticas.js";
+import { mostrarVideo, sairVideo } from "./vista-video.js";
+import { plataforma } from "./armazenamento.js";
 import { editarEquipa } from "./vista-equipas.js";
 import { nomeMostrado } from "./vista-plantel.js";
 import { criarEscolhaOnze } from "./escolha-onze.js";
@@ -198,11 +200,17 @@ const sepPlano = document.getElementById("sep-plano");
 const secaoPlano = document.getElementById("secao-plano");
 const sepEstatisticas = document.getElementById("sep-estatisticas");
 const secaoEstatisticas = document.getElementById("secao-estatisticas");
+const sepVideo = document.getElementById("sep-video");
+const secaoVideo = document.getElementById("secao-video");
+// A análise de vídeo é só no PC: na app de Android o separador nem aparece.
+sepVideo.hidden = plataforma === "android";
 const btnNovoJogo = document.getElementById("btn-novo-jogo");
 const btnNovoJogador = document.getElementById("btn-novo-jogador");
 
-// separador: "jogos", "plantel", "tatica" (a tática da equipa), "quadro" (o Tactics board) ou "estatisticas"
-export async function mostrarEquipa(team_id, separador = "jogos") {
+// separador: "jogos", "plantel", "tatica" (a tática da equipa), "quadro" (o Tactics board), "estatisticas"
+// ou "video" (a análise de vídeo; com id_jogo, o leitor desse jogo)
+export async function mostrarEquipa(team_id, separador = "jogos", id_jogo = null) {
+  if (separador === "video" && plataforma === "android") separador = "jogos";
   const equipa = obterEquipa(team_id);
   if (!equipa) {
     location.hash = "#/";
@@ -227,12 +235,14 @@ export async function mostrarEquipa(team_id, separador = "jogos") {
   sepPlano.href = `#/equipa/${equipa.team_id}/tatica`;
   sepTatica.href = `#/equipa/${equipa.team_id}/quadro`;
   sepEstatisticas.href = `#/equipa/${equipa.team_id}/estatisticas`;
+  sepVideo.href = `#/equipa/${equipa.team_id}/video`;
   const secoes = {
     jogos: [sepJogos, secaoJogos, btnNovoJogo],
     plantel: [sepPlantel, secaoPlantel, btnNovoJogador],
     tatica: [sepPlano, secaoPlano, null],
     quadro: [sepTatica, secaoTatica, null],
     estatisticas: [sepEstatisticas, secaoEstatisticas, null],
+    video: [sepVideo, secaoVideo, null],
   };
   for (const [nome, [sep, secao, fab]] of Object.entries(secoes)) {
     const ativo = nome === separador;
@@ -248,12 +258,15 @@ export async function mostrarEquipa(team_id, separador = "jogos") {
     barra.scrollLeft = ativoSep.offsetLeft - (barra.clientWidth - ativoSep.offsetWidth) / 2;
 
   // No Tactics board a página não faz scroll: o quadro ocupa o espaço que sobra.
-  document.body.classList.toggle("sem-scroll", separador === "quadro" || separador === "tatica");
+  // No leitor de vídeo também: o vídeo e a cronologia ocupam a janela.
+  document.body.classList.toggle("sem-scroll", separador === "quadro" || separador === "tatica" || (separador === "video" && id_jogo != null && plataforma === "windows"));
+  if (separador !== "video") sairVideo();
 
   if (separador === "plantel") await mostrarPlantel(equipa);
   else if (separador === "tatica") await mostrarPlano(equipa);
   else if (separador === "quadro") await mostrarTatica(equipa);
   else if (separador === "estatisticas") mostrarEstatisticas(equipa, { bola, linhaJogo });
+  else if (separador === "video") await mostrarVideo(equipa, { linhaJogo }, id_jogo);
   else desenharJogos();
 }
 
@@ -316,6 +329,7 @@ document.getElementById("btn-apagar-equipa").addEventListener("click", async () 
 export function sairEquipa() {
   equipaAtual = null;
   document.body.classList.remove("sem-scroll");
+  sairVideo();
 }
 
 // ---------- Formulário de novo jogo ----------
