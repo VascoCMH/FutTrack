@@ -2,6 +2,8 @@
 // Os dados são gravados pela própria app (js/armazenamento.js) em Documentos\FutTrack.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod videos;
+
 use tauri::Manager;
 
 fn main() {
@@ -18,6 +20,8 @@ fn main() {
         // Atualizações: a app vê se há uma versão nova nas releases do GitHub (js/atualizacoes.js).
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        // Análise de vídeo: copiar vídeos para a pasta da app, com progresso (src/videos.rs).
+        .invoke_handler(tauri::generate_handler![videos::copiar_video, videos::cancelar_copia, videos::apagar_original])
         .run(tauri::generate_context!())
         .expect("erro ao abrir o FutTrack");
 }

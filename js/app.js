@@ -15,7 +15,7 @@ const vistaEquipa = document.getElementById("vista-equipa");
 const vistaJogo = document.getElementById("vista-jogo");
 
 async function navegar(manterScroll = false) {
-  const m = location.hash.match(/^#\/equipa\/(\d+)(?:\/(plantel|tatica|quadro|estatisticas))?$/);
+  const m = location.hash.match(/^#\/equipa\/(\d+)(?:\/(plantel|tatica|quadro|estatisticas|video)(?:\/(\d+))?)?$/);
   const mJogo = location.hash.match(/^#\/jogo\/(\d+)$/);
   if (!mJogo) sairJogo();
   if (!m) sairEquipa();
@@ -23,7 +23,7 @@ async function navegar(manterScroll = false) {
   vistaEquipa.hidden = !m;
   vistaJogo.hidden = !mJogo;
   if (m) {
-    await mostrarEquipa(Number(m[1]), m[2] || "jogos");
+    await mostrarEquipa(Number(m[1]), m[2] || "jogos", m[3] && m[2] === "video" ? Number(m[3]) : null);
   } else if (mJogo) {
     mostrarJogo(Number(mJogo[1]));
   } else {

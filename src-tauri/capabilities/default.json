@@ -1,11 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "O que a janela do FutTrack pode fazer: ler e gravar em Documentos\\FutTrack (ou na pasta de dados da app) e guardar cópias onde o utilizador escolher.",
+  "description": "O que a janela do FutTrack pode fazer: ler e gravar em Documentos\\FutTrack (ou na pasta de dados da app) e guardar cópias onde o utilizador escolher. Na análise de vídeo, escolher vídeos para copiar para Documentos\\FutTrack\\Videos.",
   "windows": ["main"],
   "permissions": [
     "core:default",
     "dialog:allow-save",
+    "dialog:allow-open",
     "updater:default",
     "process:allow-restart",
     "fs:allow-exists",
