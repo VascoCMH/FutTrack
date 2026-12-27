@@ -1715,6 +1715,15 @@ select.minuto-input, .detalhe-nossos select, .linha-titular select {
 .cab-evento { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .cab-evento h2 { margin-bottom: 6px; }
 .minuto-evento { margin: 0; width: 80px; flex: 0 0 auto; }
+.espaco-evento { flex: 1; }
+.segundo-evento { width: 70px; }
+/* Momento: a descrição curta. */
+.entrada-momento { display: grid; gap: 10px; width: 100%; grid-column: 1 / -1; }
+.entrada-momento input { width: 100%; padding: 12px 14px; font: inherit; font-size: 16px; color: var(--texto); background: var(--superficie-2); border: 1px solid var(--linha); border-radius: 10px; }
+.entrada-momento input:focus { outline: 2px solid var(--destaque); outline-offset: 1px; }
+.entrada-momento .contador { font-size: 12px; color: var(--texto-suave); justify-self: end; }
+.descricao-momento { font-style: italic; }
+.tipo-momento .texto-evento strong, .evento-video.tipo-momento strong { color: #ffd34d; }
 .minuto-evento input { text-align: center; font-weight: 800; padding: 8px 6px !important; }
 .pergunta-evento { margin: 0 0 12px; font-weight: 600; }
 .escolhas-jogador {
@@ -2353,6 +2362,16 @@ body.a-arrastar, body.a-arrastar * { cursor: grabbing !important; user-select: n
 
 /* Página inicial: círculo da conta no topo e o menu (conta e idioma) */
 .perfil-app { grid-column: 3; grid-row: 1 / span 2; position: relative; align-self: center; }
+/* Na página da equipa, o círculo da conta fica à direita do cabeçalho e os separadores ao meio. */
+.cabecalho-equipa { grid-template-columns: auto auto 1fr auto; }
+.cabecalho-equipa .separadores { justify-self: center; }
+/* Quando cabem, os separadores ficam no centro exato da janela (js/vista-equipa.js decide). */
+.cabecalho-equipa.separadores-ao-centro .separadores { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); }
+.cabecalho-equipa .perfil-app { grid-column: 4; grid-row: 1; padding-bottom: 4px; }
+.cabecalho-equipa .btn-perfil { width: 40px; height: 40px; color: var(--texto); background: rgba(0, 0, 0, 0.25); border-color: rgba(255, 255, 255, 0.35); }
+.cabecalho-equipa .btn-perfil.com-conta { background: var(--destaque); border-color: rgba(255, 255, 255, 0.6); color: #06210f; }
+.cabecalho-equipa .inicial-perfil { font-size: 17px; }
+.cabecalho-equipa .menu-perfil { color: var(--texto); }
 .btn-perfil { position: relative; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; padding: 0; border: 1px solid var(--linha); background: var(--superficie-2); color: var(--texto-suave); cursor: pointer; transition: border-color 0.15s, transform 0.15s; }
 .btn-perfil:hover, .btn-perfil[aria-expanded="true"] { border-color: var(--destaque); color: var(--texto); }
 .btn-perfil.com-conta { background: var(--destaque); border-color: var(--destaque); color: #06210f; }
@@ -2484,20 +2503,52 @@ body.a-arrastar, body.a-arrastar * { cursor: grabbing !important; user-select: n
 
 /* Leitor */
 .leitor-video { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-.topo-leitor { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.topo-leitor { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
 .topo-leitor h2 { flex: 1; margin: 0; font-size: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .voltar-video { color: var(--texto-suave); text-decoration: none; font-weight: 700; font-size: 14px; }
 .voltar-video:hover { color: var(--texto); }
 .corpo-leitor { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; min-height: 0; }
-.palco-video { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
-.video-jogo { width: 100%; flex: 1 1 auto; min-height: 0; background: #000; border-radius: 12px; aspect-ratio: 16 / 9; object-fit: contain; }
+.palco-video { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+.moldura-video { flex: 1 1 auto; min-height: 0; display: flex; background: #000; border-radius: 12px; overflow: hidden; }
+.video-jogo { width: 100%; height: 100%; min-height: 0; background: #000; aspect-ratio: 16 / 9; object-fit: contain; cursor: pointer; display: block; }
 .erro-leitor { margin: 0; color: var(--perigo); font-size: 13px; }
-.barra-leitor { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; }
-.estado-leitor { font-size: 13px; font-weight: 700; color: var(--texto-suave); }
-.marcar-partes { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; flex: 1; justify-content: flex-end; }
-.marcador-parte { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.marcador-parte.marcado .btn-ligacao::after { content: " ✓"; }
-.dica-leitor { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--texto-suave); text-align: right; }
+
+/* Barra do leitor: tocar/pausar, relógio do jogo e a linha do tempo com os eventos. */
+.barra-leitor {
+  display: grid; grid-template-columns: auto auto 1fr; align-items: end; gap: 14px;
+  padding: 10px 16px 12px; background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px;
+}
+.tocar-leitor {
+  width: 44px; height: 44px; flex: 0 0 auto; display: grid; place-items: center; padding: 0; cursor: pointer;
+  border-radius: 50%; border: 0; background: var(--destaque); color: #06210f; align-self: center;
+}
+.tocar-leitor svg { width: 22px; height: 22px; fill: currentColor; }
+.tocar-leitor:not(.a-tocar) svg { transform: translateX(1px); }
+.tocar-leitor:hover { background: var(--destaque-escuro); }
+.tempo-leitor { display: grid; align-self: center; min-width: 64px; line-height: 1.15; }
+.relogio-leitor { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.parte-leitor { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--texto-suave); white-space: nowrap; }
+.linha-tempo { position: relative; padding-bottom: 6px; cursor: pointer; touch-action: none; min-width: 0; }
+.linha-tempo:focus-visible { outline: 2px solid var(--destaque); outline-offset: 4px; border-radius: 6px; }
+.marcas-leitor { position: relative; margin-bottom: 6px; }
+.marca-ev {
+  position: absolute; width: 24px; height: 24px; padding: 0; margin-left: -12px; border: 0; border-radius: 6px;
+  background: none; cursor: pointer; display: grid; place-items: center; transition: transform 0.1s;
+}
+.marca-ev .icone-evento { width: 22px; height: 22px; font-size: 14px; display: grid; place-items: center; }
+.marca-ev .icone-evento img { width: 22px; height: 22px; object-fit: contain; }
+.marca-ev:hover { transform: scale(1.25); z-index: 2; }
+.marca-ev.atual { background: rgba(52, 196, 106, 0.22); }
+.marca-ev.adversario { opacity: 0.55; }
+.marca-ev.adversario:hover, .marca-ev.adversario.atual { opacity: 1; }
+.trilho-leitor { position: relative; height: 8px; border-radius: 8px; background: #0b120d; }
+.faixa-leitor { position: absolute; inset: 0; }
+.zona-parte { position: absolute; top: 0; bottom: 0; background: var(--superficie-2); border-radius: 8px; }
+.divisao-parte { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--texto-suave); border-radius: 2px; }
+.progresso-leitor { position: absolute; left: 0; top: 0; bottom: 0; background: var(--destaque); border-radius: 8px; pointer-events: none; }
+.cabeca-leitor { position: absolute; top: 50%; width: 16px; height: 16px; margin-left: -8px; transform: translateY(-50%); border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(52, 196, 106, 0.35); pointer-events: none; }
+.linha-tempo:hover .trilho-leitor { height: 10px; }
+
 .lado-cronologia { display: flex; flex-direction: column; min-height: 0; background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; overflow: hidden; }
 .lado-cronologia h3 { margin: 0; padding: 10px 14px; font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--texto-suave); background: var(--superficie-2); border-bottom: 1px solid var(--linha); }
 .cronologia-video { list-style: none; margin: 0; padding: 4px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
@@ -2516,16 +2567,28 @@ body.a-arrastar, body.a-arrastar * { cursor: grabbing !important; user-select: n
 .evento-video .sai { color: #ff8f8f; }
 .evento-video.adversario { color: var(--texto-suave); }
 .sem-eventos { padding: 14px; color: var(--texto-suave); font-size: 14px; }
+.acoes-video .sincronizar { white-space: nowrap; }
+
+/* Sincronizar começo */
+.dialogo-sinc { width: min(760px, calc(100vw - 24px)); }
+.dialogo-sinc h2 { margin: 0; }
+.dica-sinc { margin: 0 0 12px; }
+.moldura-sinc { height: min(46vh, 380px); }
+.barra-sinc { width: 100%; margin: 12px 0 6px; accent-color: var(--destaque); }
+.controlos-sinc { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tempo-sinc { margin-left: auto; font-size: 13px; color: var(--texto-suave); font-variant-numeric: tabular-nums; }
+.partes-sinc { display: grid; gap: 8px; margin-top: 14px; }
+.parte-sinc { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--linha); border-radius: 10px; background: var(--superficie-2); flex-wrap: wrap; }
+.nome-parte-sinc { font-weight: 800; min-width: 80px; }
+.valor-sinc { flex: 1; font-size: 13px; color: var(--texto-suave); font-variant-numeric: tabular-nums; }
 /* Na janela, o leitor ocupa o espaço por baixo do cabeçalho (body.sem-scroll). */
 body.sem-scroll #secao-video { flex: 1 1 auto; min-height: 0; width: 100%; max-width: 1600px; padding: 12px 16px; display: flex; flex-direction: column; }
 body.sem-scroll .leitor-video { flex: 1 1 auto; }
 body.sem-scroll .corpo-leitor { flex: 1 1 auto; }
-body.sem-scroll .video-jogo { aspect-ratio: auto; }
+body.sem-scroll #secao-video .video-jogo { aspect-ratio: auto; }
 @media (max-width: 900px) {
   .corpo-leitor { grid-template-columns: 1fr; grid-template-rows: auto minmax(160px, 1fr); }
-  body.sem-scroll .video-jogo { aspect-ratio: 16 / 9; flex: 0 0 auto; max-height: 56vh; }
-  .marcar-partes { justify-content: flex-start; }
-  .dica-leitor { text-align: left; }
+  body.sem-scroll .moldura-video { flex: 0 0 auto; height: 46vh; }
 }
 @media (max-width: 620px) {
   .jogo.com-acoes-video { grid-template-columns: auto 1fr auto; }
@@ -2535,6 +2598,14 @@ body.sem-scroll .video-jogo { aspect-ratio: auto; }
 
 /* Com os 6 separadores, em janelas médias (PC com a janela estreita) os separadores passam para
    uma linha por baixo do nome da equipa, em vez de ficarem por cima dele. */
-@media (min-width: 561px) and (max-width: 1120px) {
-  .cabecalho-equipa .separadores { grid-column: 1 / -1; justify-self: start; margin-top: 4px; }
+@media (min-width: 561px) and (max-width: 1240px) {
+  .cabecalho-equipa { grid-template-columns: auto 1fr auto; }
+  .cabecalho-equipa .separadores { grid-column: 1 / -1; grid-row: 2; justify-self: center; margin-top: 4px; }
+  .cabecalho-equipa .perfil-app { grid-column: 3; }
+}
+@media (max-width: 560px) {
+  .cabecalho-equipa { grid-template-columns: auto 1fr auto; }
+  .cabecalho-equipa .separadores { grid-row: 2; }
+  .cabecalho-equipa .perfil-app { grid-column: 3; }
+  .cabecalho-equipa .btn-perfil { width: 36px; height: 36px; }
 }

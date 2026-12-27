@@ -15,6 +15,7 @@ export const TIPOS = {
   penalti: { nome: "Penálti", icone: "🥅" },
   titular: { nome: "Titular", icone: "" },
   suplente: { nome: "Suplente", icone: "" },
+  momento: { nome: "Momento", icone: "★" },
 };
 
 // Imagens dos eventos (icons/eventos). Os outros (substituição, intervalo, fim) são texto.
@@ -27,6 +28,7 @@ const IMAGENS = {
   amarelo: "amarelo",
   encarnado: "encarnado",
   penalti: "penalti",
+  momento: "momento",
 };
 
 // Ícone de um evento. No penálti, o resultado escolhe a baliza: verde se marcado, vermelha se falhado ou defendido.

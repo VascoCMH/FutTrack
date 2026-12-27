@@ -201,6 +201,8 @@ const secaoPlano = document.getElementById("secao-plano");
 const sepEstatisticas = document.getElementById("sep-estatisticas");
 const secaoEstatisticas = document.getElementById("secao-estatisticas");
 const sepVideo = document.getElementById("sep-video");
+const perfilApp = document.querySelector(".perfil-app");
+const topoInicio = document.querySelector("#vista-equipas .topo");
 const secaoVideo = document.getElementById("secao-video");
 // A análise de vídeo é só no PC: na app de Android o separador nem aparece.
 sepVideo.hidden = plataforma === "android";
@@ -218,6 +220,9 @@ export async function mostrarEquipa(team_id, separador = "jogos", id_jogo = null
   }
   equipaAtual = equipa;
   separadorAtual = separador;
+  // O círculo da conta (com o menu) acompanha: fica à direita do cabeçalho da equipa.
+  if (perfilApp.parentElement !== cabecalho) cabecalho.append(perfilApp);
+  requestAnimationFrame(centrarSeparadores);
   urls.libertar();
   urlLogoAtual = urls.criar(await obterImagem(equipa.nome_imagem));
 
@@ -326,9 +331,25 @@ document.getElementById("btn-apagar-equipa").addEventListener("click", async () 
   location.hash = "#/";
 });
 
+// Separadores no centro exato da janela, se couberem entre o nome da equipa e o círculo da conta
+// (com nomes compridos ou janelas estreitas ficam no espaço que sobra, ou numa linha por baixo).
+function centrarSeparadores() {
+  const nav = cabecalho.querySelector(".separadores");
+  cabecalho.classList.remove("separadores-ao-centro");
+  const n = nav.getBoundingClientRect();
+  const id = cabecalho.querySelector(".identidade").getBoundingClientRect();
+  const pf = perfilApp.getBoundingClientRect();
+  const linhaDeCima = Math.abs(n.bottom - id.bottom) < id.height; // na mesma linha que o nome
+  const meio = cabecalho.getBoundingClientRect().width / 2;
+  const cabe = meio - n.width / 2 > id.right + 16 && meio + n.width / 2 < pf.left - 16;
+  cabecalho.classList.toggle("separadores-ao-centro", linhaDeCima && cabe);
+}
+new ResizeObserver(() => equipaAtual && centrarSeparadores()).observe(cabecalho);
+
 export function sairEquipa() {
   equipaAtual = null;
   document.body.classList.remove("sem-scroll");
+  if (perfilApp.parentElement !== topoInicio) topoInicio.append(perfilApp);
   sairVideo();
 }
 

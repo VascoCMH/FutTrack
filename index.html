@@ -233,6 +233,26 @@
       </form>
     </dialog>
 
+    <dialog id="dialogo-sincronizar" class="dialogo dialogo-sinc">
+      <form method="dialog">
+        <h2>Sincronizar começo</h2>
+        <p id="jogo-sinc" class="sub-dialogo-video"></p>
+        <p class="dica-video dica-sinc">Avança até ao apito do início de cada parte e carrega em «Começa aqui». Assim, ao carregar num evento, o vídeo vai para o lance certo.</p>
+        <div class="moldura-video moldura-sinc"><video id="video-sinc" class="video-jogo" playsinline preload="auto"></video></div>
+        <input id="barra-sinc" class="barra-sinc" type="range" min="0" max="1" step="0.1" value="0" aria-label="Posição no vídeo">
+        <div class="controlos-sinc">
+          <button type="button" class="btn secundario pequeno" data-andar-sinc="-10">−10 s</button>
+          <button type="button" class="btn secundario pequeno" data-andar-sinc="-1">−1 s</button>
+          <button id="tocar-sinc" type="button" class="tocar-leitor" aria-label="Tocar / pausar"></button>
+          <button type="button" class="btn secundario pequeno" data-andar-sinc="1">+1 s</button>
+          <button type="button" class="btn secundario pequeno" data-andar-sinc="10">+10 s</button>
+          <span id="tempo-sinc" class="tempo-sinc"></span>
+        </div>
+        <div id="partes-sinc" class="partes-sinc"></div>
+        <div class="acoes"><button type="submit" class="btn primario">Fechar</button></div>
+      </form>
+    </dialog>
+
     <main id="secao-estatisticas" class="conteudo-estatisticas" hidden>
       <nav class="menu-estatisticas" aria-label="Estatísticas">
         <button type="button" class="item-menu-est" data-vista-est="resumo">Resumo</button>
@@ -401,9 +421,14 @@
     <form id="form-evento" method="dialog" novalidate>
       <div class="cab-evento">
         <h2 id="titulo-evento"></h2>
+        <span class="espaco-evento"></span>
         <label class="campo minuto-evento">
           <span>Minuto</span>
           <input id="evento-minuto" type="text" inputmode="numeric" maxlength="6" autocomplete="off">
+        </label>
+        <label class="campo minuto-evento segundo-evento">
+          <span>Segundo</span>
+          <input id="evento-segundo" type="text" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="00">
         </label>
       </div>
       <p id="pergunta-evento" class="pergunta-evento"></p>

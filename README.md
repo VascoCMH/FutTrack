@@ -93,17 +93,18 @@ Tabela `eventos` (o que aconteceu em cada jogo):
 |---|---|
 | `id_evento` | identificador do evento |
 | `id_jogo` | jogo (liga a `games`; apagar o jogo apaga os eventos) |
-| `tipo` | `titular`, `suplente`, `golo`, `penalti`, `autogolo`, `falta`, `substituicao`, `canto`, `remate`, `amarelo`, `encarnado`, `intervalo`, `fim_jogo` |
+| `tipo` | `titular`, `suplente`, `golo`, `penalti`, `autogolo`, `falta`, `substituicao`, `canto`, `remate`, `amarelo`, `encarnado`, `intervalo`, `fim_jogo`, `momento` (desde a migração 11) |
 | `equipa` | `nossa` ou `adversario` (vazio no intervalo e no fim de jogo) |
 | `participante1` | jogador do plantel: quem marcou, bateu o penálti, rematou, fez a falta, viu o cartão, saiu, ou o titular/suplente |
 | `participante2` | jogador do plantel: quem assistiu, quem entrou, quem sofreu a falta ou o penálti, ou quem cometeu o penálti do adversário |
 | `posicao` | no `titular`, a posição onde começou; na `substituicao`, a posição que o jogador que entra ocupa |
 | `minuto`, `minuto_extra` | minuto do evento; 45+2 fica `minuto` 45 e `minuto_extra` 2. Vazio quando não se sabe |
-| `segundo` | segundo (0–59) dentro do minuto, do cronómetro dos jogos ao vivo. Não aparece na app; serve para ordenar eventos do mesmo minuto |
+| `segundo` | segundo (0–59) dentro do minuto, do cronómetro dos jogos ao vivo. Não aparece na app; serve para ordenar eventos do mesmo minuto e para o vídeo saltar para o segundo certo. No in depth também se pode escrever |
+| `descricao` | só no `momento`: uma descrição curta (até 140 caracteres) de um lance a rever na análise de vídeo |
 | `resultado` | no `penalti`: `golo`, `falhado` ou `defendido`; no `remate`: `baliza` ou `fora` (um remate à baliza conta também como remate; golos e penáltis marcados ou defendidos contam como remates à baliza) |
 | `lugar` | só no `titular`: número do lugar da grelha onde o jogador foi posto, de 1 a 24 (ver abaixo); a `posicao` é a desse lugar |
 
-Os jogadores do adversário não estão no plantel, por isso os eventos do adversário não têm `participante1`; na falta e no penálti do adversário, `participante2` pode ser o nosso jogador que sofreu a falta ou cometeu o penálti. Um `penalti` com `resultado` = `golo` conta como golo. Os eventos `suplente` dizem quem foi convocado para o banco; só esses aparecem nas substituições. Um `autogolo` com `equipa` = `nossa` é um golo para o adversário. Um segundo amarelo regista também um `encarnado`.
+Os jogadores do adversário não estão no plantel, por isso os eventos do adversário não têm `participante1`; na falta e no penálti do adversário, `participante2` pode ser o nosso jogador que sofreu a falta ou cometeu o penálti. Um `penalti` com `resultado` = `golo` conta como golo. Os eventos `suplente` dizem quem foi convocado para o banco; só esses aparecem nas substituições. Um `autogolo` com `equipa` = `nossa` é um golo para o adversário. Na app, o autogolo regista-se dentro do botão Golo ("Que golo foi?"): o Golo de uma coluna é sempre a favor dessa equipa, por isso um autogolo escolhido na coluna da nossa equipa fica com `equipa` = `adversario`. No in depth, o intervalo também se regista (um só, com minuto e segundo). Um segundo amarelo regista também um `encarnado`.
 
 As alterações à estrutura de bases de dados já existentes estão em `MIGRACOES` (em `js/db.js`) e usam `PRAGMA user_version`. Na versão 1, os golos e expulsões dos jogos antigos foram convertidos em eventos sem jogador e sem minuto. Na versão 2, a tabela `eventos` foi refeita para aceitar `penalti` e `suplente` e ganhou a coluna `resultado`, e `games` ganhou `formacao`. Na versão 4, a tabela `eventos` foi refeita para o `resultado` aceitar também `baliza` e `fora` nos remates (os remates antigos ficam sem resultado). Na versão 5, os titulares passaram a guardar o número do lugar (`lugar`, de 1 a 24) em vez de `pos_x` e `pos_y` (os onzes antigos foram convertidos para o lugar mais perto) e foi criada a tabela `tatica`. Na versão 6, os logotipos e as fotos passaram do IndexedDB para a tabela `imagens` (`nome`, `tipo`, `dados`), para tudo ficar num só ficheiro. Na versão 7 (sincronização), `equipas`, `jogadores`, `games` e `eventos` ganharam `uid` (UUID, o id usado no servidor), `equipas` ganhou `nuvem`, `na_nuvem` e `papel`, e foram criadas `sync_fila` (o que falta enviar), `sync_apagados`, `sync_cursor` e `sync_meta`, preenchidas por triggers. Na versão 8, `sync_imagens` (imagens que já estão na nuvem) e `sync_imagens_apagar` (a apagar do servidor). Na versão 9 (várias táticas), os titulares ganharam `lugar_sem_bola` e `funcao` (nos jogos antigos o sem bola fica vazio e conta como igual ao com bola) e foi criada `taticas_perfil`. Na versão 3, `eventos` ganhou `pos_x` e `pos_y`: o onze deixa de ter formações predefinidas: escolhe-se um jogador e carrega-se num dos lugares da grelha (5 por linha, como no Football Manager), que ficam com a cor do nível do jogador nessa posição (cinzento se não a joga).
 
@@ -220,9 +221,13 @@ Documentos\FutTrack\Videos\jogo-<id>\info.json
 - Vários vídeos escolhidos de uma vez ficam pela ordem do nome (VID_0001, VID_0002…), que é a ordem em que foram gravados. No leitor, quando um acaba começa o seguinte.
 - O leitor abre os vídeos diretamente do disco (protocolo `asset` do Tauri, limitado à pasta `Videos`). Por isso começam logo, mesmo com vários GB, e saltar para outro minuto é imediato.
 - Os vídeos em MP4 (H.264) abrem sempre. HEVC (iPhone) precisa da extensão HEVC do Windows.
-- `info.json` guarda a duração de cada vídeo e o início de cada parte (`inicio`, em segundos no conjunto dos vídeos), marcado com "Começa aqui" no apito.
-  - Sem marcar, a 1.ª parte começa no início do primeiro vídeo e a 2.ª no primeiro vídeo da 2.ª parte.
+- `info.json` guarda a duração de cada vídeo e o início de cada parte (`inicio`, em segundos no conjunto dos vídeos), marcado com "Sincronizar começo" (ao lado do jogo na lista, ou no leitor).
+  - Por predefinição, a 1.ª parte começa no 0 do primeiro vídeo e a 2.ª no 0 do primeiro vídeo da 2.ª parte.
   - Um vídeo só com o jogo todo também funciona: põe-se na 1.ª parte e marca-se o início da 2.ª dentro dele.
+- **Leitor:** não usa os controlos do sistema.
+  - Só se pode tocar ou pausar: com o botão, carregando no vídeo ou com a tecla espaço.
+  - Por baixo do vídeo há uma barra própria com o relógio do jogo (por exemplo, 47:12 na 2.ª parte) e os ícones dos eventos por cima. Carregar num ícone, ou carregar e arrastar na barra, salta para esse momento.
+  - Os eventos `momento` aparecem com a estrela e a descrição.
 - **Saltar para um lance:** início da parte + (minuto − 1) × 60 + segundo, menos 5 segundos para se ver a jogada.
   - Nos jogos ao vivo o segundo vem do cronómetro.
   - Nos jogos in depth vai para o início desse minuto.

@@ -161,7 +161,12 @@ function desenharControlos() {
   }
   const botoes = [];
   if (r.manual) {
-    controlos.replaceChildren(botaoControlo("Terminar o registo", "primario", abrirFim, "Acabar de registar este jogo"));
+    // Intervalo: só um, com o minuto (e o segundo) escrito à mão, como os outros eventos.
+    const temIntervalo = eventos.some((e) => e.tipo === "intervalo");
+    controlos.replaceChildren(
+      ...(temIntervalo ? [] : [botaoControlo("Intervalo", "secundario", () => registar("intervalo", null), "Registar o fim da 1.ª parte")]),
+      botaoControlo("Terminar o registo", "primario", abrirFim, "Acabar de registar este jogo")
+    );
     return;
   }
   if (r.periodo === "intervalo") {
@@ -480,6 +485,8 @@ function textoEvento(ev) {
       const onde = ev.resultado === "baliza" ? "Remate à baliza" : ev.resultado === "fora" ? "Remate para fora" : "Remate";
       return [`${t(onde)} · ${p1 || nomeEquipa}`];
     }
+    case "momento":
+      return [el("strong", {}, `${t("Momento")}${ev.equipa === "adversario" ? " · " + nomeEquipa : ""}`), ev.descricao ? el("span", { class: "secundario descricao-momento" }, ev.descricao) : null];
     case "intervalo":
     case "fim_jogo":
       return [el("strong", {}, TIPOS[ev.tipo].nome)];
@@ -493,7 +500,7 @@ function textoEvento(ev) {
 function desenharCronologia() {
   let lista = eventos.filter((ev) => ev.tipo !== "titular" && ev.tipo !== "suplente");
   // Depois do jogo, a cronologia mostra só o essencial: golos, penáltis e cartões.
-  if (!ao_vivo()) lista = lista.filter((ev) => ["golo", "autogolo", "penalti", "amarelo", "encarnado", "substituicao", "intervalo", "fim_jogo"].includes(ev.tipo));
+  if (!ao_vivo()) lista = lista.filter((ev) => ["golo", "autogolo", "penalti", "amarelo", "encarnado", "substituicao", "intervalo", "fim_jogo", "momento"].includes(ev.tipo));
   // Ao vivo, o evento mais recente aparece em cima. No registo depois do jogo, pela ordem do jogo.
   if (ao_vivo() && !manual()) lista = [...lista].reverse();
   estadoCronologia.hidden = lista.length > 0;
@@ -528,7 +535,8 @@ function desenharCronologia() {
 
 // ---------- Botões de eventos ----------
 
-const BOTOES = ["golo", "remate", "canto", "falta", "amarelo", "encarnado", "substituicao", "penalti", "autogolo"];
+// O autogolo regista-se dentro do golo ("Que golo foi?"): o golo de uma coluna é sempre a favor dessa equipa.
+const BOTOES = ["golo", "remate", "canto", "falta", "amarelo", "encarnado", "substituicao", "penalti", "momento"];
 
 function desenharBotoes() {
   painelAcoes.hidden = !ao_vivo();
@@ -573,7 +581,10 @@ function passosEvento(tipo, lado, min = null) {
     pergunta: "O remate foi à baliza?",
     textos: Object.entries(RESULTADOS_REMATE).map(([valor, texto]) => ({ valor, texto })),
   };
+  if (tipo === "momento") return [PASSO_MOMENTO];
+  if (tipo === "intervalo") return [];
   if (lado === "adversario") {
+    if (tipo === "golo") return [PASSO_GOLO];
     if (tipo === "falta") return [{ campo: "participante2", pergunta: "Quem sofreu a falta?", opcoes: emCampoJ, saltar: "Não sei" }];
     if (tipo === "penalti") return [resultado, { campo: "participante2", pergunta: "Quem cometeu o penálti?", opcoes: emCampoJ, saltar: "Não sei" }];
     if (tipo === "remate") return [alvo];
@@ -582,7 +593,7 @@ function passosEvento(tipo, lado, min = null) {
   const p = (pergunta, opcoes, saltar = "Não sei", campo = "participante1") => ({ campo, pergunta, opcoes, saltar });
   switch (tipo) {
     case "golo":
-      return [p("Quem marcou?", emCampoJ), { ...p("Quem fez a assistência?", emCampoJ, "Sem assistência", "participante2"), excluir: "participante1" }];
+      return [PASSO_GOLO, p("Quem marcou?", emCampoJ), { ...p("Quem fez a assistência?", emCampoJ, "Sem assistência", "participante2"), excluir: "participante1" }];
     case "autogolo":
       return [p("Quem marcou na própria baliza?", emCampoJ)];
     case "remate":
@@ -612,20 +623,39 @@ let pedido = null; // { tipo, lado, passos, indice, valores }
 
 // No jogo "in depth" há sempre a janela, para escrever o minuto (mesmo nos eventos sem perguntas).
 const PASSO_SO_MINUTO = { campo: "_", pergunta: "Em que minuto?", textos: [{ valor: null, texto: "Registar" }] };
+// Golo: primeiro o tipo. Um autogolo a favor desta equipa é marcado pela outra (na própria baliza).
+const PASSO_GOLO = { campo: "_golo", pergunta: "Que golo foi?", textos: [{ valor: "golo", texto: "Golo" }, { valor: "autogolo", texto: "Autogolo" }] };
+// Momento: um lance para rever no vídeo, com uma descrição curta.
+const PASSO_MOMENTO = { campo: "descricao", pergunta: "O que aconteceu? (curto, para encontrares no vídeo)", entrada: true };
+const inputSegundo = $("evento-segundo");
+
+// Os passos do pedido (no "in depth" mudam com o minuto escrito: quem estava em campo).
+function calcularPassos(p, min) {
+  let passos = passosEvento(p.tipo, p.lado, min);
+  // Autogolo escolhido no passo "Que golo foi?": esse passo fica para trás e seguem os do autogolo.
+  if (p.viaGolo) passos = [PASSO_GOLO, ...passos];
+  if (!passos.length && manual()) passos = [PASSO_SO_MINUTO];
+  return passos;
+}
+
+function tituloPedido(p) {
+  const nome = p.lado == null ? "" : ` · ${p.lado === "nossa" ? equipa.nome_equipa : jogo.nome_adversario}`;
+  return `${t(TIPOS[p.tipo].nome)}${nome}`;
+}
 
 async function registar(tipo, lado) {
-  const min = manual() ? { minuto: ultimoMinutoManual?.minuto ?? null, minuto_extra: ultimoMinutoManual?.minuto_extra ?? null } : minutoAtual();
-  let passos = passosEvento(tipo, lado, manual() ? min : null);
-  if (!passos.length) {
-    if (!manual()) {
-      await gravar({ tipo, equipa: lado, ...min });
-      return;
-    }
-    passos = [PASSO_SO_MINUTO];
+  let min = manual() ? { minuto: ultimoMinutoManual?.minuto ?? null, minuto_extra: ultimoMinutoManual?.minuto_extra ?? null } : minutoAtual();
+  if (manual() && tipo === "intervalo") min = { minuto: jogo.duracao_parte, minuto_extra: null };
+  pedido = { tipo, lado, indice: 0, valores: {}, min };
+  pedido.passos = calcularPassos(pedido, manual() ? min : null);
+  if (!pedido.passos.length) {
+    pedido = null;
+    await gravar({ tipo, equipa: lado, ...min });
+    return;
   }
-  pedido = { tipo, lado, passos, indice: 0, valores: {}, min };
-  $("titulo-evento").textContent = `${t(TIPOS[tipo].nome)} · ${lado === "nossa" ? equipa.nome_equipa : jogo.nome_adversario}`;
+  $("titulo-evento").textContent = tituloPedido(pedido);
   inputMinuto.value = min.minuto == null ? "" : textoMinuto(min).replace("'", "");
+  inputSegundo.value = min.segundo == null ? "" : String(min.segundo).padStart(2, "0");
   minutoListado = min.minuto != null ? `${min.minuto}+${min.minuto_extra ?? 0}` : "";
   erroEvento.hidden = true;
   mostrarPasso();
@@ -634,12 +664,25 @@ async function registar(tipo, lado) {
 
 function mostrarPasso() {
   // "In depth": os jogadores a escolher são os que estavam em campo no minuto escrito.
-  if (manual() && pedido.passos[0] !== PASSO_SO_MINUTO) {
+  if (manual()) {
     const min = lerMinuto(inputMinuto.value);
-    pedido.passos = passosEvento(pedido.tipo, pedido.lado, min?.minuto != null ? min : null);
+    pedido.passos = calcularPassos(pedido, min?.minuto != null ? min : null);
   }
   const passo = pedido.passos[pedido.indice];
   $("pergunta-evento").textContent = passo.pergunta;
+  if (passo.entrada) {
+    const entrada = el("input", { type: "text", maxLength: 140, placeholder: t("Ex.: Pressão alta que deu o golo"), autocomplete: "off" });
+    const contador = el("span", { class: "contador" }, "0/140");
+    entrada.addEventListener("input", () => (contador.textContent = `${entrada.value.length}/140`));
+    const registarBtn = el("button", { type: "button", class: "btn primario" }, t("Registar"));
+    const enviar = () => escolher(entrada.value.trim() || null);
+    registarBtn.addEventListener("click", enviar);
+    entrada.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), enviar()));
+    escolhas.replaceChildren(el("div", { class: "entrada-momento" }, entrada, contador, registarBtn));
+    btnSaltar.hidden = true;
+    setTimeout(() => entrada.focus(), 0);
+    return;
+  }
   if (passo.textos) {
     escolhas.replaceChildren(
       ...passo.textos.map(({ valor, texto }) => {
@@ -680,18 +723,34 @@ async function escolher(valor) {
     inputMinuto.focus();
     return;
   }
+  const seg = inputSegundo.value.trim();
+  const segundo = seg === "" ? null : /^\d{1,2}$/.test(seg) && Number(seg) < 60 ? Number(seg) : undefined;
+  if (segundo === undefined) {
+    erroEvento.textContent = t("Os segundos vão de 0 a 59.");
+    erroEvento.hidden = false;
+    inputSegundo.focus();
+    return;
+  }
   const passo = pedido.passos[pedido.indice];
   pedido.valores[passo.campo] = valor;
   pedido.indice++;
+  // "Que golo foi?" → autogolo: passa a ser um autogolo da outra equipa (a favor desta).
+  if (passo === PASSO_GOLO) {
+    delete pedido.valores._golo;
+    if (valor === "autogolo") {
+      pedido.tipo = "autogolo";
+      pedido.lado = pedido.lado === "nossa" ? "adversario" : "nossa";
+      pedido.viaGolo = true;
+      $("titulo-evento").textContent = tituloPedido(pedido);
+    }
+    pedido.passos = calcularPassos(pedido, manual() ? min : null);
+  }
   if (pedido.indice < pedido.passos.length) {
     mostrarPasso();
     return;
   }
   const { tipo, lado, valores } = pedido;
   delete valores._;
-  // O segundo do cronómetro só vale se o minuto não foi mudado à mão.
-  const mesmo = pedido.min.minuto === min.minuto && (pedido.min.minuto_extra ?? null) === (min.minuto_extra ?? null);
-  const segundo = mesmo ? pedido.min.segundo ?? null : null;
   dialogoEvento.close();
   pedido = null;
   if (manual()) ultimoMinutoManual = min;

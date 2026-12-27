@@ -106,6 +106,8 @@ const TIPOS_V1 = [
   "remate", "amarelo", "encarnado", "intervalo", "fim_jogo",
 ];
 const TIPOS_EVENTO = [...TIPOS_V1, "suplente", "penalti"];
+// Desde a migração 11: momento (um lance a rever no vídeo, com uma descrição curta).
+const TIPOS_EVENTO_11 = [...TIPOS_EVENTO, "momento"];
 const lista = (tipos) => tipos.map((t) => `'${t}'`).join(", ");
 
 const MIGRACOES = [
@@ -294,6 +296,29 @@ const MIGRACOES = [
   // mas fica guardado (ex.: para ordenar dois eventos do mesmo minuto ou para estatísticas no futuro).
   () => {
     if (!consultar("PRAGMA table_info(eventos)").some((c) => c.name === "segundo")) db.run("ALTER TABLE eventos ADD COLUMN segundo INTEGER");
+  },
+  // 11: evento "momento" (um lance marcado para rever, com uma descrição curta) e coluna descricao.
+  // O CHECK do tipo só muda refazendo a tabela: copia-se a definição atual com a lista nova, e os
+  // índices e triggers (da sincronização) voltam a ser criados como estavam.
+  () => {
+    const def = consultar("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'eventos'")[0].sql;
+    const temDescricao = () => consultar("PRAGMA table_info(eventos)").some((c) => c.name === "descricao");
+    if (def.includes("'momento'")) {
+      if (!temDescricao()) db.run("ALTER TABLE eventos ADD COLUMN descricao TEXT");
+      return;
+    }
+    const extras = consultar("SELECT sql FROM sqlite_master WHERE tbl_name = 'eventos' AND type IN ('index', 'trigger') AND sql IS NOT NULL").map((r) => r.sql);
+    const colunas = consultar("PRAGMA table_info(eventos)").map((c) => c.name).join(", ");
+    const nova = def
+      .replace(/^CREATE TABLE\s+"?eventos"?/i, "CREATE TABLE eventos_novo")
+      .replace(/CHECK \(tipo IN \([^)]*\)\)/, `CHECK (tipo IN (${lista(TIPOS_EVENTO_11)}))`);
+    if (!nova.includes("'momento'")) throw new Error("migração 11: não encontrei o CHECK do tipo");
+    db.run(nova);
+    db.run(`INSERT INTO eventos_novo (${colunas}) SELECT ${colunas} FROM eventos`);
+    db.run("DROP TABLE eventos");
+    db.run("ALTER TABLE eventos_novo RENAME TO eventos");
+    if (!temDescricao()) db.run("ALTER TABLE eventos ADD COLUMN descricao TEXT");
+    for (const sql of extras) db.run(sql);
   },
 ];
 
@@ -518,12 +543,13 @@ function inserirJogo(jogo) {
 function inserirEvento(ev) {
   db.run(
     `INSERT INTO eventos (id_jogo, tipo, equipa, participante1, participante2, posicao, minuto, minuto_extra, resultado, lugar,
-                          lugar_sem_bola, funcao, segundo)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                          lugar_sem_bola, funcao, segundo, descricao)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [ev.id_jogo, ev.tipo, ev.equipa ?? null, ev.participante1 ?? null, ev.participante2 ?? null,
      ev.posicao ?? null, ev.minuto ?? null, ev.minuto_extra ?? null, ev.resultado ?? null,
      ev.lugar ?? null, ev.lugar_sem_bola ?? null, ev.funcao ? String(ev.funcao).slice(0, 300) : null,
-     Number.isInteger(ev.segundo) && ev.segundo >= 0 && ev.segundo < 60 ? ev.segundo : null]
+     Number.isInteger(ev.segundo) && ev.segundo >= 0 && ev.segundo < 60 ? ev.segundo : null,
+     ev.descricao ? String(ev.descricao).trim().slice(0, 140) || null : null]
   );
   return consultar("SELECT last_insert_rowid() AS id")[0].id;
 }
