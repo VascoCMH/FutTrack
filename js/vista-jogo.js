@@ -66,7 +66,8 @@ function minutoBase() {
   return jogo.relogio?.periodo === 2 ? jogo.duracao_parte : 0;
 }
 
-// Minuto do evento a partir do cronómetro: 0:30 é o minuto 1, e depois do fim da parte é compensação (45+2).
+// Minuto do evento igual ao que o cronómetro mostra: 12:07 é o minuto 12 (segundo 7). Depois do fim da parte
+// é compensação: 46:10 numa parte de 45 é 45+1.
 function minutoAtual() {
   const r = jogo.relogio;
   const dur = jogo.duracao_parte;
@@ -74,7 +75,7 @@ function minutoAtual() {
   if (r.periodo === "fim") return { minuto: 2 * dur, minuto_extra: null };
   // Os segundos não aparecem na app, mas ficam guardados com o evento.
   const ms = msDecorridos();
-  const m = Math.floor(ms / 60000) + 1;
+  const m = Math.floor(ms / 60000);
   const segundo = Math.floor(ms / 1000) % 60;
   if (m > dur) return { minuto: minutoBase() + dur, minuto_extra: m - dur, segundo };
   return { minuto: minutoBase() + m, minuto_extra: null, segundo };

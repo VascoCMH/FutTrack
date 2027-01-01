@@ -19,7 +19,7 @@ const vazioEl = $("vazio-video");
 const leitorEl = $("video-leitor");
 const dialogo = $("dialogo-video");
 
-const ANTECEDENCIA = 5; // segundos antes do lance, para se ver a jogada
+const ANTECEDENCIA = 30; // ao carregar num evento, o vídeo começa 30 s antes, para se ver a jogada
 const ICONE_LINK =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>';
 const ICONE_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
@@ -340,19 +340,26 @@ async function carregarLinha(id_jogo) {
 function criarSequencia(linha, video, aoMudar) {
   const sq = { ...linha, video, atual: -1 };
   sq.posicao = () => (sq.atual >= 0 ? sq.inicios[sq.atual] + (video.currentTime || 0) : 0);
-  let ultimoPedido = 0;
+  // Só vale o último pedido: um vídeo que ainda estava a abrir não manda o novo para o início.
+  // Quando o leitor se refaz (ex.: depois de sincronizar), a sequência antiga desliga-se do vídeo.
+  let pendente = null;
+  const largar = () => {
+    if (pendente) video.removeEventListener("loadedmetadata", pendente.seguir);
+    if (pendente) pendente.resolve();
+    pendente = null;
+  };
   sq.carregar = (i, t0, tocar) =>
     new Promise((resolve) => {
-      // Só vale o último pedido: um vídeo que ainda estava a abrir não manda o novo para o início.
-      const meu = ++ultimoPedido;
+      largar();
       const seguir = () => {
-        if (meu !== ultimoPedido) return resolve();
+        pendente = null;
         video.currentTime = Math.max(0, Math.min(t0, (video.duration || t0 + 1) - 0.05));
         if (tocar) video.play().catch(() => {});
         resolve();
       };
       if (sq.atual === i && video.readyState >= 1) return seguir();
       sq.atual = i;
+      pendente = { seguir, resolve };
       video.addEventListener("loadedmetadata", seguir, { once: true });
       video.src = sq.lista[i].url;
       aoMudar?.();
@@ -364,12 +371,16 @@ function criarSequencia(linha, video, aoMudar) {
     await sq.carregar(i, segundos - sq.inicios[i], tocar);
   };
   sq.alternar = () => (video.paused ? video.play().catch(() => {}) : video.pause());
-  video.addEventListener("ended", () => {
+  const aoAcabar = () => {
     if (sq.atual >= 0 && sq.atual < sq.lista.length - 1) sq.carregar(sq.atual + 1, 0, true);
-  });
+  };
+  video.addEventListener("ended", aoAcabar);
   // Só pausar: carregar no vídeo põe a tocar ou pausa.
   video.addEventListener("click", sq.alternar);
   sq.parar = () => {
+    largar();
+    video.removeEventListener("ended", aoAcabar);
+    video.removeEventListener("click", sq.alternar);
     video.pause();
     video.removeAttribute("src");
     video.load();
@@ -386,13 +397,14 @@ function inicioParte(sq, p) {
   return i >= 0 ? sq.inicios[i] : null;
 }
 
-// Segundos desde o início da parte. 12:37 do cronómetro fica minuto 13, segundo 37 → 757 s.
+// Segundos desde o início da parte. 12:37 do cronómetro fica minuto 12, segundo 37 → 757 s.
 // Sem segundos (jogos in depth sem segundos), o início desse minuto.
 function tempoNaParte(ev, dur) {
   if (ev.minuto == null) return null;
   const parte = ev.minuto <= dur ? 1 : 2;
   const decorrido = ev.minuto - (parte === 1 ? 0 : dur) + (ev.minuto_extra || 0);
-  return { parte, s: Math.max(0, (decorrido - 1) * 60 + (ev.segundo ?? 0)) };
+  // O minuto é o do relógio: 12' com 7 s é o instante 12:07 da parte.
+  return { parte, s: Math.max(0, decorrido * 60 + (ev.segundo ?? 0)) };
 }
 
 function alvoEvento(sq, ev, dur) {
