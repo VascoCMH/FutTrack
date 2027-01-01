@@ -228,7 +228,8 @@ Documentos\FutTrack\Videos\jogo-<id>\info.json
   - Só se pode tocar ou pausar: com o botão, carregando no vídeo ou com a tecla espaço.
   - Por baixo do vídeo há uma barra própria com o relógio do jogo (por exemplo, 47:12 na 2.ª parte) e os ícones dos eventos por cima. Carregar num ícone, ou carregar e arrastar na barra, salta para esse momento.
   - Os eventos `momento` aparecem com a estrela e a descrição.
-- **Saltar para um lance:** início da parte + (minuto − 1) × 60 + segundo, menos 5 segundos para se ver a jogada.
+- **Saltar para um lance:** os ícones ficam na barra no instante do evento (início da parte + minuto × 60 + segundo); carregar num salta para 30 segundos antes, para se ver a jogada.
+- **Minuto ao vivo:** é o que o cronómetro mostra (12:07 é o minuto 12, segundo 7). Até esta versão era o minuto seguinte (12:07 era o 13').
   - Nos jogos ao vivo o segundo vem do cronómetro.
   - Nos jogos in depth vai para o início desse minuto.
   - 45+2 conta como o minuto 47 da 1.ª parte.
